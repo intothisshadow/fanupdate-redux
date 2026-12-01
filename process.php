@@ -31,11 +31,15 @@ define('FU_MIN_COMMENT_SECONDS', 3);
 // Duplicate-comment window (5 minutes).
 define('FU_DUPE_WINDOW', 5 * 60);
 
-$clean['entry'] = '';
-$clean['name'] = '';
-$clean['email'] = '';
-$clean['url'] = '';
-$clean['comment'] = '';
+$clean = [
+    'entry'       => '',
+    'name'        => '',
+    'email'       => '',
+    'url'         => '',
+    'comment'     => '',
+    'returnto'    => '',
+    'remember_me' => '',
+];
 
 $show_comment = false;
 $points = 0;
@@ -47,7 +51,8 @@ if (isset($_POST['submit_comment'])) {
 
     $fu = FanUpdate::instance();
 
-    $clean = clean_input($_POST);
+    // Absent or non-string fields keep their defaults; unknown keys are ignored.
+    $clean = array_merge($clean, clean_input(array_filter(array_intersect_key($_POST, $clean), 'is_string')));
 
     $result_string = '';
 
@@ -226,7 +231,7 @@ if (isset($_POST['submit_comment'])) {
                             }
 
                             // language header
-                            $lang = trim($_SERVER['HTTP_ACCEPT_LANGUAGE']);
+                            $lang = trim($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '');
                             if (empty($lang)) {
                                 $points -= 4;
                             }
@@ -425,7 +430,7 @@ if (isset($_POST['submit_comment'])) {
     }
 
     if ($_POST['submit_comment'] !== 'ajax') {
-        if (isset($clean['approved']) && $clean['approved'] > 0) {
+        if (isset($clean['approved']) && $clean['approved'] > 0 && $clean['returnto'] !== '') {
             [$return] = explode('#', $clean['returnto']);
             header('Location: ' . $return . '#comment' . $clean['comment_id']);
         }
@@ -442,7 +447,9 @@ if (isset($_POST['submit_comment'])) {
     }
 
     if ($_POST['submit_comment'] !== 'ajax') {
-        echo '<p><a href="' . $clean['returnto'] . '">Return to the previous page</a>.</p>' . "\n";
+        if ($clean['returnto'] !== '') {
+            echo '<p><a href="' . $clean['returnto'] . '">Return to the previous page</a>.</p>' . "\n";
+        }
         $fu->getFooter(false);
     }
 }

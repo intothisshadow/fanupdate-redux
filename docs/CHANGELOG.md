@@ -14,6 +14,7 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- **One error filling the Error log (FP-57)** — on PHP 8.3 and newer, a single unexpected crash could be logged thousands of times in **Admin → Logs → Errors** and end in a `Maximum call stack size` error that hid the real cause. It is now logged once, and PHP reports the original error as usual.
 - **Admin login failing on some servers (FP-56)** — with PHP's `output_buffering` turned off, the login page showed `headers already sent` warnings and logging in just returned the login form. The session now starts before the page is sent, so login, password reset and the admin work with buffering on or off.
 - **PHP 8.5 deprecation in the Error log (FP-51)** — on PHP 8.5 every database connection logged `Constant PDO::MYSQL_ATTR_USE_BUFFERED_QUERY is deprecated` in **Admin → Logs → Errors**. FanUpdate now uses the newer `Pdo\Mysql` constant where PHP provides it (8.4+) and the old one on 8.2/8.3, so the notice no longer appears. Nothing else changes; you can clear the old entries from the Errors log.
 - **Missing category names and SQL errors from blank column settings (FP-53)** — if the collective table's column settings were empty, category queries failed (a `Could not execute query` syntax error in the Errors log) and category feeds had no name. FanUpdate now falls back to the right column names, **Admin → Options → Collective Source** refuses to save blank or invalid ones, and the database update on the Updates page fills in missing settings.

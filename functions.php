@@ -308,7 +308,8 @@ function fu_uncaught_exception_handler(\Throwable $e): void
 {
     fu_log_php_error('exception', get_class($e) . ': ' . $e->getMessage(), $e->getFile(), $e->getLine());
 
-    restore_exception_handler();
+    // restore_exception_handler() here re-enters this handler endlessly on PHP 8.3+.
+    set_exception_handler(null);
     throw $e;
 }
 

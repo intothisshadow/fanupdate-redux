@@ -46,7 +46,7 @@ DATE_FORMAT( added, '%Y%m' ) AS get_monthx,
 COUNT(entry_id) AS num_entry
 FROM " . $fu->getOpt('blog_table') . '
 WHERE is_public > 0 AND added <= UTC_TIMESTAMP()
-GROUP BY get_monthx ORDER BY get_monthx DESC';
+GROUP BY get_monthx, get_month ORDER BY get_monthx DESC';
 
             $fu->db->Execute($query);
 

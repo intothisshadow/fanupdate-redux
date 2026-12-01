@@ -12,6 +12,7 @@ All notable changes to this project are documented here.
 - **PHP 8.5 deprecation in the Error log (FP-51)** — on PHP 8.5 every database connection logged `Constant PDO::MYSQL_ATTR_USE_BUFFERED_QUERY is deprecated` in **Admin → Logs → Errors**. FanUpdate now uses the newer `Pdo\Mysql` constant where PHP provides it (8.4+) and the old one on 8.2/8.3, so the notice no longer appears. Nothing else changes; you can clear the old entries from the Errors log.
 - **Missing category names and SQL errors from blank column settings (FP-53)** — if the collective table's column settings were empty, category queries failed (a `Could not execute query` syntax error in the Errors log) and category feeds had no name. FanUpdate now falls back to the right column names, **Admin → Options → Collective Source** refuses to save blank or invalid ones, and the database update on the Updates page fills in missing settings.
 - **Standalone category names alongside a collective script (FP-53)** — categories you created yourself now show their names in category feeds, the category archive, entry lists and Get Code. Previously the archive listed them as "Whole Collective". A category feed for an ID that no longer exists is titled "Category N".
+- **Empty Month Archives on strict database servers (FP-54)** — on MySQL with `ONLY_FULL_GROUP_BY` enabled, the Month Archives list on the archive page was empty and logged a `Could not execute query` warning. The query now works in strict mode.
 
 ---
 

@@ -6,6 +6,235 @@ each change, and `PHP Test Suite/TEST_LOG.md` for verified test runs.
 
 ---
 
+## [Redux 2.9.0] — December 1, 2026 — Security Fixes, PHP 8.6 & Tabbed Updates
+
+## FP-67. Anyone Can Reset the Admin Password Through `reset-password.php`
+
+**Status:** Complete — shipped in Redux 2.9.0
+
+### Background
+
+`reset-password.php` ships in every release and asked for no proof of identity, so anyone who opened it could set a new admin password.
+
+### Approach
+
+- [x] Delete the file from the live sites without waiting for a release. (Confirmed by Ariane; the local site copies were checked.)
+- [x] Require proof of server access: a `password_reset_key` of 16+ characters in `blog-config.php`.
+- [x] Protect existing installs: the release copy replaces the old file, and rollback leaves the file alone.
+- [x] Update the login page link, `README.md` and `docs/TROUBLESHOOTING.md`.
+- [x] Add a `docs/CHANGELOG.md` entry that tells users to delete the old file, and release immediately (Redux 2.9.0).
+
+### Testing
+
+- [x] Regression tests (`ResetPasswordTest`, `InstallManagerTest`, `RollbackManagerTest`).
+- [x] Live-verified on the dev install without changing its admin password.
+
+------
+
+## FP-62. Cross-Site Scripting: Page Path in Public Links and Codebase-Wide Review
+
+**Status:** Complete — shipped in Redux 2.9.0
+
+### Background
+
+The page path (`PHP_SELF`, `REQUEST_URI`) was printed unescaped, and a systematic output-escaping review followed.
+
+### Approach
+
+- [x] Escape the page path in archive, category, pagination and login form links; send logout to `SCRIPT_NAME`; collapse a leading `//host`.
+- [x] Escape category names and entry titles in the archive lists.
+- [x] Review visitor input: allow only web and FTP schemes in comment links, and stop template placeholders expanding inside substituted values.
+- [x] Review external data: keep only web links from the news feed.
+- [x] Review JavaScript sinks, feed output and error messages.
+- [x] Review admin-entered values, leaving intentional HTML as it is (entry bodies, templates, admin-edited comments, Gravatar settings).
+- [x] Add a `docs/CHANGELOG.md` entry.
+
+### Testing
+
+- [x] Regression tests (`OutputEscapingTest`; the editor image picker change has no automated test).
+- [x] Live-verified on the dev install.
+
+### Review results
+
+Checked and found safe: comment name, email, URL and body in the admin and on the result page; comment form cookies; visitor comment HTML (`strip_tags()` at input, then fixed BBCode tags); the notification email; search and other request values; Admin → Logs; release notes (Parsedown safe mode); update, backup and log views; media file names; collective category names in admin pages; and the remaining `innerHTML` uses.
+
+------
+
+## FP-61. Cross-Site Scripting and Open Redirect via `returnto`
+
+**Status:** Complete — shipped in Redux 2.9.0
+
+### Approach
+
+- [x] Validate the value once with `fu_safe_return_url()`: relative paths, or http(s) URLs on the `blog_page`/`install_url` host and port.
+- [x] Fall back to the empty-value behaviour, and escape the value in the result page link.
+
+### Testing
+
+- [x] Regression tests (`CommentReturnUrlTest`).
+
+------
+
+## FP-60. PHP Support Notice in the Next Release Notes
+
+**Status:** Complete — shipped in Redux 2.9.0
+
+- [x] Include the PHP support notice in the release notes.
+
+------
+
+## FP-59. AJAX Comments Silently Discarded
+
+**Status:** Complete — shipped in Redux 2.9.0
+
+### Background
+
+`submitCmt()` left out `fu_form_time`, which `process.php` requires, so every AJAX comment was treated as a bot and not saved.
+
+### Approach
+
+- [x] Post the whole form, including the honeypot and timestamp fields.
+- [x] Accept the legacy template's `remember_me` value `1`.
+- [x] Version the comment script URL.
+- [x] Add a `docs/CHANGELOG.md` entry.
+
+### Testing
+
+- [x] Regression test that runs the script in Node and posts its output to `process.php`.
+
+------
+
+## FP-58. Incomplete Comment POSTs Crash `process.php`
+
+**Status:** Complete — shipped in Redux 2.9.0
+
+### Approach
+
+- [x] Copy only the expected comment fields that are strings over the defaults.
+- [x] Default a missing `Accept-Language` header to empty.
+- [x] Without a return address, skip the redirect and the return link.
+- [x] Add a `docs/CHANGELOG.md` entry.
+
+### Testing
+
+- [x] Regression test with absent and non-string fields.
+
+------
+
+## FP-57. Uncaught Exceptions Loop in the Error Handler on PHP 8.3+
+
+**Status:** Complete — shipped in Redux 2.9.0
+
+### Approach
+
+- [x] Remove the handler with `set_exception_handler(null)` before re-throwing.
+- [x] Add a `docs/CHANGELOG.md` entry.
+
+### Testing
+
+- [x] Regression test in a separate PHP process, run on PHP 8.2 to 8.6.
+
+------
+
+## FP-56. Admin Login Fails With `output_buffering` Off
+
+**Status:** Complete — shipped in Redux 2.9.0
+
+### Approach
+
+- [x] Generate the CSRF token (starting the session) in `admin/header.php` before any output.
+- [x] Add a `docs/CHANGELOG.md` entry.
+
+### Testing
+
+- [x] Regression test with `output_buffering=0`.
+- [x] Smoke-tested login, admin pages, password reset, installer and comment pages with `output_buffering` 0 and 4096.
+
+------
+
+## FP-55. Officially Support PHP 8.6
+
+**Status:** Complete — shipped in Redux 2.9.0
+
+### Approach
+
+- [x] List PHP 8.6 in the README requirements and add a `docs/CHANGELOG.md` entry.
+
+### Testing
+
+- [x] Lint every source file and run the PHP Test Suite on PHP 8.6.0.
+- [x] Smoke-test public and admin pages on PHP 8.6.0.
+
+------
+
+## FP-54. Month Archives Query Fails Under `ONLY_FULL_GROUP_BY`
+
+**Status:** Complete — shipped in Redux 2.9.0
+
+### Approach
+
+- [x] Group the Month Archives query by `get_monthx, get_month`.
+- [x] Update `docs/CHANGELOG.md`.
+
+### Testing
+
+- [x] Regression test for the grouped columns.
+- [x] Live-verified on the dev install.
+
+------
+
+## FP-53. Category-Name Queries Fail: Empty `col_id`/`col_subj`, and Standalone Categories in Hybrid Mode
+
+**Status:** Code shipped in Redux 2.9.0 — the live site check stays in `TODO.md`
+
+### Approach
+
+- [x] Fall back to `fl_id`/`fl_subject` in standalone mode; never build a query with an empty or invalid column name.
+- [x] Reject blank or invalid column names on save, and repair missing rows on upgrade.
+- [x] Resolve category names in one shared place that covers standalone categories in hybrid mode.
+- [x] Update `docs/CHANGELOG.md`.
+
+### Testing
+
+- [x] Regression tests for empty options, legacy migration, blank values and hybrid standalone names.
+- [x] Live-verified on the dev install.
+
+------
+
+## FP-52. Updates Page: Tabbed GitHub / Manual Update Sources
+
+**Status:** Code shipped in Redux 2.9.0 — the remaining live check stays in `TODO.md`
+
+### Approach
+
+- [x] Add "GitHub" (default) and "Manual Update" tabs.
+- [x] Keep notices, database updates, the overview and backups outside the tabs.
+- [x] Add accessible tab behaviour in an external script; without JavaScript both panels stay visible.
+- [x] Reopen the Manual Update tab after a failed upload.
+- [x] Update `README.md` and `docs/CHANGELOG.md`.
+
+### Testing
+
+- [x] Page markup tests.
+
+------
+
+## FP-51. PHP 8.5 Deprecation: `PDO::MYSQL_ATTR_USE_BUFFERED_QUERY` in `SqlConnection`
+
+**Status:** Code shipped in Redux 2.9.0 — the live check stays in `TODO.md`
+
+### Approach
+
+- [x] Pick `Pdo\Mysql::ATTR_USE_BUFFERED_QUERY` or the older constant by availability.
+- [x] Check for other `PDO::MYSQL_ATTR_*` uses; none found.
+
+### Testing
+
+- [x] Regression test that connecting raises no `E_DEPRECATED`.
+- [x] Test suite and Docker matrix with zero deprecations on PHP 8.5.
+
+------
+
 ## [Redux 2.8.0] — November 13, 2026 — Backup Downloads, Listing Admin & Self-Hosted Icons
 
 ## FP-41. Move Collective-Script Configuration from blog-config.php into the Database

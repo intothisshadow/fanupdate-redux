@@ -5,7 +5,7 @@ All notable changes to this project are documented here.
 
 ---
 
-## [Unreleased]
+## [Redux 2.9.0] — December 1, 2026 — Security Fixes, PHP 8.6 & Tabbed Updates
 
 ### Security
 

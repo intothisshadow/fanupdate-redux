@@ -5,6 +5,14 @@ All notable changes to this project are documented here.
 
 ---
 
+## [Unreleased]
+
+### Changed
+
+- **Quieter update message** — after an update, the success message no longer reports that `install.php` was deleted. If it could not be deleted, the security notice on **Admin → Updates** still tells you to remove it.
+
+---
+
 ## [Redux 2.9.0] — December 1, 2026 — Security Fixes, PHP 8.6 & Tabbed Updates
 
 ### Security

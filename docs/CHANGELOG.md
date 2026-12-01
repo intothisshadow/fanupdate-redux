@@ -7,6 +7,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **PHP 8.5 deprecation in the Error log (FP-51)** — on PHP 8.5 every database connection logged `Constant PDO::MYSQL_ATTR_USE_BUFFERED_QUERY is deprecated` in **Admin → Logs → Errors**. FanUpdate now uses the newer `Pdo\Mysql` constant where PHP provides it (8.4+) and the old one on 8.2/8.3, so the notice no longer appears. Nothing else changes; you can clear the old entries from the Errors log.
+
 ---
 
 ## [Redux 2.8.0] — November 13, 2026 — Backup Downloads, Listing Admin & Self-Hosted Icons

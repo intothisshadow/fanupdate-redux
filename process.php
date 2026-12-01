@@ -302,7 +302,8 @@ if (isset($_POST['submit_comment'])) {
                         // Cookie flags: httponly is off so JS can pre-fill the comment form;
                         // SameSite=Lax (not Strict) so it survives cross-page navigation.
 
-                        if ($clean['remember_me'] === 'y') {
+                        // '1' is the value in the stored default comment_form_template.
+                        if (in_array($clean['remember_me'], ['y', '1'], true)) {
 
                             $cookie_life = time() + 31536000; // Life of one year
 

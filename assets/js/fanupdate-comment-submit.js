@@ -8,10 +8,6 @@
  * Copyright (c) 2020 Ekaterina (contributor) http://scripts.robotess.net
  * Copyright (c) 2026 modernised for current browsers
  *
- * The captcha and remember_me fields are optional in some form templates, so
- * they are accessed with optional chaining; a TypeError would silently kill
- * the submit handler before the AJAX call.
- *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
@@ -26,29 +22,21 @@ function submitCmt(e) {
     const f        = e.currentTarget;  // the <form>
     const targetID = 'newComment';
 
-    const name        = f.name.value;
-    const email       = f.email.value;
-    const url         = f.url.value;
-    const remember_me = f.remember_me?.checked ? 'y' : '';
-    const comment     = f.comment.value;
-    const captcha     = f.captcha ? f.captcha.value : '';
-    const entry       = f.entry.value;
+    // The whole form, so the spam-guard fields added by PHP are included.
+    const data = new URLSearchParams(new FormData(f));
 
-    if (comment.length === 0) {
+    if (!data.get('comment')) {
         alert('Your comment is blank!');
         return false;
     }
 
-    const qs = 'name='        + encodeURIComponent(name)
-             + '&email='      + encodeURIComponent(email)
-             + '&url='        + encodeURIComponent(url)
-             + '&remember_me='+ encodeURIComponent(remember_me)
-             + '&comment='    + encodeURIComponent(comment)
-             + '&captcha='    + encodeURIComponent(captcha)
-             + '&entry='      + encodeURIComponent(entry)
-             + '&submit_comment=ajax';
+    // Custom templates may give the checkbox any value, or none.
+    if (data.has('remember_me')) {
+        data.set('remember_me', 'y');
+    }
+    data.set('submit_comment', 'ajax');
 
-    makeRequest(f.action, targetID, 'POST', qs, submitCmtCallback);
+    makeRequest(f.action, targetID, 'POST', data.toString(), submitCmtCallback);
 
     location.hash = targetID;
 

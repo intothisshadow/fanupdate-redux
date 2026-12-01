@@ -14,6 +14,7 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- **Comments disappearing without being saved (FP-59)** — comments posted from the comment form with JavaScript on were treated as spam: visitors saw "your comment has been held for moderation", but nothing was saved and nothing appeared in the admin. They are saved again. Those lost comments cannot be recovered. The **Remember me** box also works with the older default comment form.
 - **Bot comments crashing the comment script (FP-58)** — a comment submission missing fields such as name, email or URL, or sending them in an unexpected form, caused a fatal PHP error in `process.php`. So did a submission without an `Accept-Language` header while points scoring was on. Missing fields are now treated as empty.
 - **One error filling the Error log (FP-57)** — on PHP 8.3 and newer, a single unexpected crash could be logged thousands of times in **Admin → Logs → Errors** and end in a `Maximum call stack size` error that hid the real cause. It is now logged once, and PHP reports the original error as usual.
 - **Admin login failing on some servers (FP-56)** — with PHP's `output_buffering` turned off, the login page showed `headers already sent` warnings and logging in just returned the login form. The session now starts before the page is sent, so login, password reset and the admin work with buffering on or off.

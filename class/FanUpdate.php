@@ -832,7 +832,7 @@ class FanUpdate
                         $form_tpl = (string) $this->getOpt('comment_form_template');
 
                         if ($form_tpl === '') {
-                            // Keep name="remember_me" in sync with fanupdate-comment-submit.js.
+                            // Keep name="remember_me" in sync with process.php and fanupdate-comment-submit.js.
                             $form_tpl =
                                 '<form action="{{process_url}}" method="post" id="comments-form">' . "\n"
                                 . '<h3>Leave a comment</h3>' . "\n"
@@ -954,7 +954,7 @@ class FanUpdate
                             'UTF-8'
                         );
                         echo '<script src="' . $this->assetUrl($js_url . '/fanupdate.js', 'assets/js/fanupdate.js') . '"></script>' . "\n";
-                        echo '<script src="' . $js_url . '/fanupdate-comment-submit.js"></script>' . "\n";
+                        echo '<script src="' . $this->assetUrl($js_url . '/fanupdate-comment-submit.js', 'assets/js/fanupdate-comment-submit.js') . '"></script>' . "\n";
 
                     } else {
                         echo '<p class="comments-closed">Comments are currently closed.</p>' . "\n";

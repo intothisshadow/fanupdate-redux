@@ -1493,6 +1493,46 @@ div#fanupdate textarea {
     border-color: var(--fu-accent) !important;
 }
 
+/* ── Tabs (admin/update.php) ──────────────────────────────────────────────── */
+
+.fu-tab-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    margin-bottom: 1.5rem;
+    border-bottom: 0.5px solid var(--fu-border-med);
+}
+
+.fu-tab-list[hidden] { display: none; }
+
+.fu-tab-list .fu-tab {
+    margin: 0 0 -1px;
+    padding: 8px 14px;
+    background: transparent;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    color: var(--fu-muted);
+    font-size: 0.85rem;
+    cursor: pointer;
+}
+
+.fu-tab-list .fu-tab:hover {
+    background: var(--fu-surface);
+    color: var(--fu-text);
+}
+
+.fu-tab-list .fu-tab[aria-selected="true"] {
+    border-bottom-color: var(--fu-accent);
+    color: var(--fu-text);
+    font-weight: 500;
+}
+
+.fu-tab-list .fu-tab:focus-visible {
+    outline: 2px solid var(--fu-accent);
+    outline-offset: -2px;
+}
+
 /* ── Responsive ───────────────────────────────────────────────────────────── */
 
 #fu-nav-toggle { display: none; }

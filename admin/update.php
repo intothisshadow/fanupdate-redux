@@ -263,6 +263,9 @@ if ($action === 'check') {
 
         $fu->addErr('Install failed: ' . htmlspecialchars((string) $result['error'], ENT_QUOTES, 'UTF-8'));
     }
+} elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_GET['tab'] ?? '') === 'manual' && empty($_POST)) {
+    // PHP discards the whole request body once it exceeds post_max_size.
+    $fu->addErr('The uploaded file is larger than this server allows (post_max_size).');
 } elseif ($action === 'upload_install') {
     // Install an admin-uploaded release ZIP (for servers that can't reach GitHub).
     if (!$fu->verifyCsrfOrFail()) {
@@ -560,6 +563,9 @@ if (($_GET['action'] ?? '') === 'confirm-rollback') {
     exit;
 }
 
+// Which update-source tab opens first; the upload form posts to ?tab=manual so errors reopen it.
+$activeTab = ($action === 'upload_install' || ($_GET['tab'] ?? '') === 'manual') ? 'manual' : 'github';
+
 $fu->getHeader('Updates');
 
 ?>
@@ -692,66 +698,24 @@ if ($upgradeRunner->hasPendingUpgrades(FU_VERSION)) {
 
 </div><!-- END .dash-grid -->
 
-<!-- ── Manual check ──────────────────────────────────────────────────────── -->
+<!-- ── Update sources. Without JavaScript the tab list stays hidden and both panels show. ── -->
+
+<div data-fu-tabs>
+
+<div class="fu-tab-list" role="tablist" aria-label="Update source" hidden>
+    <?php foreach (['github' => 'GitHub', 'manual' => 'Manual Update'] as $tabKey => $tabLabel) { ?>
+    <button type="button" class="fu-tab" role="tab" id="fu-tab-<?php echo $tabKey; ?>"
+            aria-controls="fu-panel-<?php echo $tabKey; ?>"
+            aria-selected="<?php echo $activeTab === $tabKey ? 'true' : 'false'; ?>"><?php echo $tabLabel; ?></button>
+    <?php } ?>
+</div>
+
+<div id="fu-panel-github" role="tabpanel" aria-labelledby="fu-tab-github">
 
 <form action="update.php" method="post" style="margin-bottom:2rem;">
     <?php echo $fu->csrfField(); ?>
     <button type="submit" name="action" value="check" class="update" title="Check GitHub for a newer release, accesskey s" accesskey="s">Check</button>
 </form>
-
-<!-- ── Install from Uploaded ZIP ─────────────────────────────────── -->
-<!-- Always shown: the server may not reach GitHub, or the build may be unpublished.
-     Uses the same backup/install/rollback pipeline as "Install now". -->
-
-<div class="page-header">
-    <h2>Install from uploaded ZIP</h2>
-</div>
-
-<fieldset style="margin-bottom:2rem;">
-    <legend>Manual install</legend>
-    <p class="hint small" style="margin-bottom:1rem;">
-        Install or reinstall FanUpdate Redux from a release ZIP file you upload directly &mdash;
-        useful if this server can't reach GitHub over outbound HTTPS, or to install a build that
-        isn't published as a GitHub release. The uploaded package is validated the same way a
-        GitHub-fetched release is (it must contain <code>version.php</code>, <code>index.php</code>,
-        and the <code>admin/</code>/<code>class/</code> directories), and a backup of the current
-        installation is created automatically before anything is replaced &mdash; if the install
-        itself fails, that backup is automatically restored, the same as the GitHub-based flow below.
-    </p>
-
-    <form action="update.php" method="post" enctype="multipart/form-data" id="fu-upload-install-form"
-          data-fu-progress data-panel="fu-upload-progress-panel" data-message="fu-upload-progress-message"
-          data-bar="fu-upload-progress-bar" data-busy-label="Uploading &amp; installing…">
-        <?php echo $fu->csrfField(); ?>
-        <input type="hidden" name="action" value="upload_install" />
-
-        <p>
-            <label for="update_zip" style="display:block; font-weight:500; color:var(--fu-text); margin-bottom:3px;">Release ZIP file</label>
-            <input type="file" id="update_zip" name="update_zip" accept=".zip" required />
-        </p>
-
-        <p class="hint small">
-            <label class="checkbox">
-                <input type="checkbox" id="fu-upload-confirm-chk" required />
-                I understand that this will replace application files. A backup is created
-                automatically first, but I have confirmed this ZIP is a genuine FanUpdate Redux
-                release package.
-            </label>
-        </p>
-
-        <input type="submit" class="update" value="Upload &amp; install" />
-
-        <div id="fu-upload-progress-panel" style="display:none; margin-top:1.5rem;">
-            <p id="fu-upload-progress-message" class="hint small">Starting install…</p>
-            <div style="background:var(--fu-border); border-radius:var(--fu-radius); overflow:hidden; height:0.75rem;">
-                <div id="fu-upload-progress-bar" style="background:var(--fu-accent, #4a90d9); height:100%; width:0%; transition:width 0.4s ease;"></div>
-            </div>
-            <p class="hint small" style="margin-top:0.5rem;">This page will refresh automatically once the install finishes.</p>
-        </div>
-    </form>
-</fieldset>
-
-<script src="../assets/js/fanupdate-progress.js"></script>
 
 <?php if ($summary['status'] === 'ok') { ?>
 
@@ -842,6 +806,69 @@ if ($upgradeRunner->hasPendingUpgrades(FU_VERSION)) {
 <p class="error">Last check failed: <?php echo htmlspecialchars((string) $summary['lastError'], ENT_QUOTES, 'UTF-8'); ?></p>
 
 <?php } ?>
+
+</div><!-- END #fu-panel-github -->
+
+<div id="fu-panel-manual" role="tabpanel" aria-labelledby="fu-tab-manual">
+
+<!-- ── Install from Uploaded ZIP ─────────────────────────────────── -->
+<!-- Always shown: the server may not reach GitHub, or the build may be unpublished.
+     Uses the same backup/install/rollback pipeline as "Install now". -->
+
+<div class="page-header">
+    <h2>Install from uploaded ZIP</h2>
+</div>
+
+<fieldset style="margin-bottom:2rem;">
+    <legend>Manual install</legend>
+    <p class="hint small" style="margin-bottom:1rem;">
+        Install or reinstall FanUpdate Redux from a release ZIP file you upload directly &mdash;
+        useful if this server can't reach GitHub over outbound HTTPS, or to install a build that
+        isn't published as a GitHub release. The uploaded package is validated the same way a
+        GitHub-fetched release is (it must contain <code>version.php</code>, <code>index.php</code>,
+        and the <code>admin/</code>/<code>class/</code> directories), and a backup of the current
+        installation is created automatically before anything is replaced &mdash; if the install
+        itself fails, that backup is automatically restored, the same as the GitHub-based flow.
+    </p>
+
+    <form action="update.php?tab=manual" method="post" enctype="multipart/form-data" id="fu-upload-install-form"
+          data-fu-progress data-panel="fu-upload-progress-panel" data-message="fu-upload-progress-message"
+          data-bar="fu-upload-progress-bar" data-busy-label="Uploading &amp; installing…">
+        <?php echo $fu->csrfField(); ?>
+        <input type="hidden" name="action" value="upload_install" />
+
+        <p>
+            <label for="update_zip" style="display:block; font-weight:500; color:var(--fu-text); margin-bottom:3px;">Release ZIP file</label>
+            <input type="file" id="update_zip" name="update_zip" accept=".zip" required />
+        </p>
+
+        <p class="hint small">
+            <label class="checkbox">
+                <input type="checkbox" id="fu-upload-confirm-chk" required />
+                I understand that this will replace application files. A backup is created
+                automatically first, but I have confirmed this ZIP is a genuine FanUpdate Redux
+                release package.
+            </label>
+        </p>
+
+        <input type="submit" class="update" value="Upload &amp; install" />
+
+        <div id="fu-upload-progress-panel" style="display:none; margin-top:1.5rem;">
+            <p id="fu-upload-progress-message" class="hint small">Starting install…</p>
+            <div style="background:var(--fu-border); border-radius:var(--fu-radius); overflow:hidden; height:0.75rem;">
+                <div id="fu-upload-progress-bar" style="background:var(--fu-accent, #4a90d9); height:100%; width:0%; transition:width 0.4s ease;"></div>
+            </div>
+            <p class="hint small" style="margin-top:0.5rem;">This page will refresh automatically once the install finishes.</p>
+        </div>
+    </form>
+</fieldset>
+
+</div><!-- END #fu-panel-manual -->
+
+</div><!-- END [data-fu-tabs] -->
+
+<script src="../assets/js/fanupdate-tabs.js"></script>
+<script src="../assets/js/fanupdate-progress.js"></script>
 
 <div class="page-header">
     <h2>Backups</h2>

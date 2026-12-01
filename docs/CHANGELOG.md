@@ -7,6 +7,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- **Tabbed update sources (FP-52)** — **Admin → Updates** now splits the two ways of updating into **GitHub** and **Manual Update** tabs, usable with the mouse or arrow keys. Database updates, the version overview and backups stay visible on both. A failed ZIP upload returns you to the Manual Update tab, and a ZIP larger than the server's `post_max_size` now shows an error instead of silently reloading the page.
+
 ### Fixed
 
 - **PHP 8.5 deprecation in the Error log (FP-51)** — on PHP 8.5 every database connection logged `Constant PDO::MYSQL_ATTR_USE_BUFFERED_QUERY is deprecated` in **Admin → Logs → Errors**. FanUpdate now uses the newer `Pdo\Mysql` constant where PHP provides it (8.4+) and the old one on 8.2/8.3, so the notice no longer appears. Nothing else changes; you can clear the old entries from the Errors log.

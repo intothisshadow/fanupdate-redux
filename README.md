@@ -40,7 +40,7 @@ No Composer required. Upload and go.
 - **Full-text search**
 - **Collective script integration** — works alongside Enthusiast (Erin's PHP 8 fork), Fanatically, Listing Admin (Redux or Erin's fork) or fully standalone
 - **Keyboard accesskeys** throughout the admin panel
-- **Admin Update Manager** — **Admin → Updates** checks GitHub for newer FanUpdate Redux releases (stable or prerelease channel, with optional automatic checks on a configurable interval) and shows a dismissible Dashboard notice when one is available. From the same page you can download the release, review a confirmation summary, and install it. An admin can also install a release ZIP file they upload directly — useful if the server can't reach GitHub, or to install a build that isn't published as a release — through the same validated backup/install/ automatic-rollback pipeline as a GitHub-fetched release. Backups of your installation are listed on that page too, where you can restore, delete, or download any of them as a ZIP for an off-site copy.
+- **Admin Update Manager** — **Admin → Updates** checks GitHub for newer FanUpdate Redux releases (stable or prerelease channel, with optional automatic checks on a configurable interval) and shows a dismissible Dashboard notice when one is available. From the same page you can download the release, review a confirmation summary, and install it. The page has two tabs: **GitHub** for checking, downloading and installing releases, and **Manual Update**, where an admin can install a release ZIP file they upload directly — useful if the server can't reach GitHub, or to install a build that isn't published as a release — through the same validated backup/install/ automatic-rollback pipeline as a GitHub-fetched release. Backups of your installation are listed on that page too, where you can restore, delete, or download any of them as a ZIP for an off-site copy.
 - **Activity & error logs** — **Admin → Logs** keeps a searchable record of logins, lockouts, content and settings changes and update actions, plus a viewer for PHP errors. See [Logs](#logs).
 - **Opt-in anonymous install statistics** — **off by default.** Enabled from **Admin → Options → Privacy**, this sends a small, anonymous ping (a randomly generated installation ID, the FanUpdate Redux version, and the PHP version — nothing else) roughly once every 30 days, so the maintainer can see a rough install count and which PHP versions are actually in use. See [Privacy: Anonymous Install Statistics](#privacy-anonymous-install-statistics) for exactly what is and isn't sent.
 
@@ -654,6 +654,7 @@ fanupdate/
 │   │   ├── fanupdate-admin-config.js # Exposes the page's CSRF token / asset version (from <meta> tags) to the other admin scripts
 │   │   ├── fanupdate-theme-init.js   # Applies the saved night theme before first paint
 │   │   ├── fanupdate-progress.js     # Install/restore/database-update progress bar (admin/update.php)
+│   │   ├── fanupdate-tabs.js         # GitHub / Manual Update tabs (admin/update.php)
 │   │   ├── fanupdate-collective-source.js # Collective source preset dropdown (admin/collective-source.php)
 │   │   ├── fanupdate-install.js      # Timezone pre-select on install.php
 │   │   ├── fanupdate-tinymce.js      # TinyMCE init + image upload/Choose Existing (admin/blog.php only)

@@ -12,7 +12,7 @@ This Redux release updates the codebase to **PHP 8.2+** and includes a full admi
 
 | Requirement | Minimum |
 |-------------|---------|
-| PHP | 8.2, 8.3, 8.4, or 8.5 (8.5 recommended) |
+| PHP | 8.2, 8.3, 8.4, 8.5, or 8.6 (8.5 recommended) |
 | MySQL / MariaDB | 5.6+ / 10.0+ (MySQL 8.4+ or MariaDB 10.11+ recommended) |
 | PHP extensions | `pdo_mysql`, `mbstring`, `gd` (CAPTCHA and image uploads) |
 

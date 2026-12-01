@@ -9,6 +9,7 @@ All notable changes to this project are documented here.
 
 ### Added
 
+- **PHP 8.6 supported (FP-55)** — FanUpdate Redux now officially supports PHP 8.2 through 8.6. No code changes were needed.
 - **Tabbed update sources (FP-52)** — **Admin → Updates** now splits the two ways of updating into **GitHub** and **Manual Update** tabs, usable with the mouse or arrow keys. Database updates, the version overview and backups stay visible on both. A failed ZIP upload returns you to the Manual Update tab, and a ZIP larger than the server's `post_max_size` now shows an error instead of silently reloading the page.
 
 ### Fixed

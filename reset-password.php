@@ -10,18 +10,17 @@ declare(strict_types=1);
  * when the password is lost and admin/account.php (which needs the current
  * password) is out of reach.
  *
- * Trust model is the same as install.php: reaching this file implies
- * filesystem access next to blog-config.php, which already means full
- * control, so there is no separate identity check. The IP rate limiter only
- * slows down probing by someone without that access.
+ * The file ships with every release, so anyone can reach it. It does nothing
+ * until the owner proves server access by setting a reset key in
+ * blog-config.php, and a reset must repeat that key. Kept self-contained, so
+ * uploading this one file protects an older install.
  *
  * Admin credentials are options rows (see AccountRepository), normally
  * updated in place. An old install may have no such rows, and an UPDATE
  * against a missing row silently changes nothing, so that case is detected
  * up front and both rows are INSERTed (asking for a username too).
  *
- * Like install.php, the file deletes itself after a successful reset so it
- * never remains as an unauthenticated way to overwrite the password.
+ * Like install.php, the file deletes itself after a successful reset.
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -63,7 +62,13 @@ $hasAdminPasswordRow = (bool) $fu->db->GetFirstCell(
 $currentUsername = $hasAdminPasswordRow ? $accountRepo->getAdminUsername() : '';
 $showform         = true;
 
-if (isset($_POST['reset_password'])) {
+// Read from the config file's own array, never from a database option.
+$resetKey = $fanupdate['password_reset_key'] ?? '';
+$resetKey = is_string($resetKey) ? trim($resetKey) : '';
+$keyIsSet = strlen($resetKey) >= 16;
+
+if ($keyIsSet && isset($_POST['reset_password'])) {
+    $submittedKey = $_POST['reset_key'] ?? '';
 
     if (!$fu->verifyCsrfOrFail()) {
         // Invalid/missing CSRF token — error already queued; fall through to
@@ -73,6 +78,9 @@ if (isset($_POST['reset_password'])) {
             'Too many attempts. Please try again in '
             . $rateLimiter->humanTimeRemaining() . '.'
         );
+    } elseif (!is_string($submittedKey) || !hash_equals($resetKey, trim($submittedKey))) {
+        $rateLimiter->recordFailure();
+        $fu->addErr('The reset key does not match the one in blog-config.php.');
     } else {
         $new_pw       = $_POST['new_password']     ?? '';
         $confirm_pw   = $_POST['confirm_password'] ?? '';
@@ -130,14 +138,13 @@ $fu->getHeader('Reset Password');
 <div class="error" style="display:flow-root;">
     <p style="margin-bottom:0;">
         <strong>Security notice:</strong> this page resets the admin password for
-        whichever database <code>blog-config.php</code> points at, with no login
-        required — the same trust model as <code>install.php</code>. Reaching this
-        file at all already means you have full server access.
-        <strong>Delete this file as soon as you're done.</strong>
+        whichever database <code>blog-config.php</code> points at, without a
+        login. It only works with the reset key set in that file.
+        <strong>Remove the key, and delete this page, as soon as you're done.</strong>
     </p>
 </div>
 
-<?php if (!$hasAdminPasswordRow && $showform) { ?>
+<?php if ($keyIsSet && !$hasAdminPasswordRow && $showform) { ?>
 <div class="error" style="display:flow-root;">
     <p style="margin-bottom:0;">
         <strong>No admin_username/admin_password found in the database.</strong>
@@ -149,7 +156,18 @@ $fu->getHeader('Reset Password');
 </div>
 <?php } ?>
 
-<?php if (!$showform) { ?>
+<?php if (!$keyIsSet) { ?>
+
+    <p>To reset a forgotten password, first show that this is your server:</p>
+    <ol>
+        <li>Open <code>blog-config.php</code> and add this line at the end, with a key of at least 16 characters.
+            This one was just generated for you:
+            <pre><code>$fanupdate['password_reset_key'] = '<?php echo bin2hex(random_bytes(16)); ?>';</code></pre></li>
+        <li>Save the file, upload it, and reload this page.</li>
+        <li>Enter the same key with your new password.</li>
+    </ol>
+
+<?php } elseif (!$showform) { ?>
 
     <p class="success">
         Password for <strong><?php echo htmlspecialchars($currentUsername, ENT_QUOTES, 'UTF-8'); ?></strong>
@@ -165,18 +183,18 @@ $fu->getHeader('Reset Password');
     }
     ?>
 
+    <p>Now remove the <code>password_reset_key</code> line from <code>blog-config.php</code>.</p>
+
     <p><a href="admin/index.php">Log in with your new password.</a></p>
 
 <?php } else { ?>
-
-    <?php if ($hasAdminPasswordRow) { ?>
-        <p>Current admin username: <strong><?php echo htmlspecialchars((string) $currentUsername, ENT_QUOTES, 'UTF-8'); ?></strong></p>
-    <?php } ?>
 
     <?php $fu->reportErrors(); ?>
 
     <form action="reset-password.php" method="post">
         <?php echo $fu->csrfField(); ?>
+        <p><label for="reset_key">Reset key from blog-config.php</label>
+        <input type="password" id="reset_key" name="reset_key" autocomplete="off" /></p>
         <?php if (!$hasAdminPasswordRow) { ?>
         <p><label for="new_username">Admin username</label>
         <input type="text" id="new_username" name="new_username" maxlength="50"

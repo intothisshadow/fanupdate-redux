@@ -777,7 +777,9 @@ class FanUpdate
                         <label for="remember_me" class="checkbox">Remember?</label>
                     </span>
                 </p>
+                <?php if (is_file(__DIR__ . '/../reset-password.php')) { ?>
                 <p class="hint small"><a href="../reset-password.php" tabindex="5">Forgot your password?</a></p>
+                <?php } ?>
             </form>
 <?php
             $this->getFooter(false);

@@ -179,13 +179,20 @@ Use **Admin → Account** in the admin panel. The page has three sections:
 
 ### Lost your password?
 
-`admin/account.php` requires your *current* password, so it can't help if you've forgotten it. Instead, upload `reset-password.php` to the same directory as `blog-config.php` (it already ships there — see [File structure](#file-structure)) and visit it in a browser:
+`admin/account.php` requires your *current* password, so it can't help if you've forgotten it. Use `reset-password.php` instead. It ships next to `blog-config.php` and does nothing until you show that this is your server:
 
-```
-https://yoursite.com/fanupdate/reset-password.php
-```
+1. Add a reset key to `blog-config.php`, using your own random text of at least 16 characters:
+   ```php
+   $fanupdate['password_reset_key'] = 'your-key-here';
+   ```
+2. Visit the page in a browser (if it shows instructions instead of a form, the key is missing or too short):
+   ```
+   https://yoursite.com/fanupdate/reset-password.php
+   ```
+3. Enter the key and your new password.
+4. Remove the key line from `blog-config.php`.
 
-It works the same way `install.php` does: no login required, protected only by the fact that reaching it at all already means you have file access next to `blog-config.php`. Enter a new password and it's written straight to the `admin_password` option row, same as **Admin → Account** does. The IP rate limiter from the login form applies here too (its own lockout store, separate from `data/login_attempts/`), and **the file deletes itself automatically on success** — same as `install.php`. If auto-delete fails, delete it manually via FTP or your hosting file manager right away.
+Repeated wrong keys lock your IP address out for a while. **The page deletes itself after a successful reset**; if that fails, delete it with FTP or your hosting file manager. If the file is no longer on your server, upload it again from the release ZIP. Updating also puts it back, disabled until a key is set. Restoring a backup leaves the file as it is.
 
 ---
 
@@ -599,7 +606,7 @@ fanupdate/
 ├── version.php              # Single source of truth for version metadata
 ├── functions.php            # Shared helper functions
 ├── install.php              # Installer (auto-deletes on success)
-├── reset-password.php       # Emergency admin password reset (auto-deletes on success)
+├── reset-password.php       # Emergency admin password reset (needs a key in blog-config.php)
 ├── process.php              # Comment submission handler
 ├── show-blog.php            # Public blog display (all categories)
 ├── show-cat.php             # Public blog display (single category)

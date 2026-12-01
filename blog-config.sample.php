@@ -105,3 +105,10 @@ $fanupdate['log_table']			= 'blog_log';
 // collective script, instead of the two being mutually exclusive. Ignored
 // (and safe to leave as the default) for a standalone installation.
 $fanupdate['standalone_category_table'] = 'blog_category_standalone';
+
+// ------------->FORGOTTEN PASSWORD
+
+// reset-password.php stays disabled until this is set. Only add it when you
+// need to reset your password: use your own random text of at least 16
+// characters, and remove the line again afterwards.
+// $fanupdate['password_reset_key'] = '';

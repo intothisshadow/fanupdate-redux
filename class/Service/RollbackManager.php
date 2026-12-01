@@ -22,8 +22,8 @@ declare(strict_types=1);
  *
  * After a restore the InstallManager manifest is overwritten with the
  * restored file list, so a later install doesn't compare against a version
- * no longer on disk. Rollback never removes obsolete files; it restores
- * exactly what was backed up.
+ * no longer on disk. Rollback never removes obsolete files; it restores what
+ * was backed up, except reset-password.php, which is left as it is.
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -251,7 +251,8 @@ class RollbackManager
         foreach ($iterator as $item) {
             /** @var \SplFileInfo $item */
             $relative = ltrim(substr($item->getPathname(), strlen($sourceRoot)), '/');
-            if ($relative === '' || $this->isPreserved($relative)) {
+            // An older backup's reset page would let anyone reset the password.
+            if ($relative === '' || $relative === 'reset-password.php' || $this->isPreserved($relative)) {
                 continue;
             }
 

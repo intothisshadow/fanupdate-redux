@@ -134,13 +134,18 @@ Generate the bcrypt hash with:
 
 This is a different situation from the one above — you have working
 credentials, you just don't remember the password. Rather than generating a
-bcrypt hash by hand and running an `UPDATE` query yourself, upload
-`reset-password.php` (ships alongside `install.php` at the project root) and
-visit it in a browser — no login needed. It updates the same
-`admin_password` option row and deletes itself automatically on success, the
-same as `install.php`. See the README's "Lost your password?" section for
-details. There's a login-page link to it ("Forgot your password?") so you
-don't need to remember the URL either.
+bcrypt hash by hand and running an `UPDATE` query yourself, use
+`reset-password.php` (at the project root). Add
+`$fanupdate['password_reset_key']` with at least 16 characters of your own to
+`blog-config.php`, visit the page, and enter that key with your new password.
+It updates the same `admin_password` option row and deletes itself on
+success; remove the key line afterwards. See the README's "Lost your
+password?" section for details. While the file is present, the login page
+links to it ("Forgot your password?").
+
+If the page shows instructions instead of a form, the key is missing, shorter
+than 16 characters, or in a different `blog-config.php` from the one next to
+`reset-password.php`.
 
 If `reset-password.php` reports success but the new password still doesn't
 work and `blog-config.php` doesn't contain a password either, your

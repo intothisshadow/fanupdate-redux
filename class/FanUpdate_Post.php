@@ -186,23 +186,18 @@ class FanUpdate_Post
             return;
         }
 
-        $catjoin_table    = $this->fu->getOpt('catjoin_table');
-        $collective_table = $this->fu->getOpt('collective_table');
-        $col_id           = $this->fu->getOpt('col_id');
-        $col_subj         = $this->fu->getOpt('col_subj');
+        $query = 'SELECT cat_id FROM ' . $this->fu->getOpt('catjoin_table') . ' WHERE entry_id = ?';
+        $ids   = array_map(
+            static fn (array $row): int => (int) $row['cat_id'],
+            $this->fu->db->GetAll($query, [$this->getID()])
+        );
 
-        $query = 'SELECT j.cat_id, c.' . $col_subj . ' AS cat_name
-                  FROM ' . $catjoin_table . ' j
-                  LEFT JOIN ' . $collective_table . ' c ON j.cat_id = c.' . $col_id . '
-                  WHERE j.entry_id=' . $this->getID();
-
-        $this->fu->db->Execute($query);
+        $names = $ids === [] ? [] : fu_category_repository($this->fu)->namesByIds($ids);
 
         $cats = [];
-        while ($row = $this->fu->db->ReadRecord()) {
-            $cats[(int) $row['cat_id']] = $row;
+        foreach ($ids as $id) {
+            $cats[$id] = ['cat_id' => $id, 'cat_name' => $names[$id] ?? ''];
         }
-        $this->fu->db->FreeResult();
 
         $this->params['category'] = $cats;
     }

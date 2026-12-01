@@ -21,6 +21,7 @@ require_once(__DIR__ . '/class/LoginRateLimiter.php');
 require_once(__DIR__ . '/class/CommentRateLimiter.php');
 require_once(__DIR__ . '/class/SqlConnection.php');
 require_once(__DIR__ . '/class/Service/CollectiveScriptNormalizer.php');
+require_once(__DIR__ . '/class/Service/CollectiveColumns.php');
 require_once(__DIR__ . '/class/FanUpdate.php');
 require_once(__DIR__ . '/class/FanUpdate_Post.php');
 require_once(__DIR__ . '/class/FanUpdate_Comment.php');
@@ -364,6 +365,45 @@ function fu_install_script_exists(string $installPath): bool
     }
 
     return is_file($installPath . '/install.php');
+}
+
+/** A CategoryRepository for the configured tables; standalone categories only get their own table in hybrid mode. */
+function fu_category_repository(FanUpdate $fu): CategoryRepository
+{
+    $standaloneTable = $fu->hasCollectiveScript() ? (string) $fu->getOpt('standalone_category_table') : '';
+
+    return new CategoryRepository(
+        $fu->db,
+        (string) $fu->getOpt('collective_table'),
+        (string) $fu->getOpt('catjoin_table'),
+        (string) $fu->getOpt('catoptions_table'),
+        (string) $fu->getOpt('col_id'),
+        (string) $fu->getOpt('col_subj'),
+        $standaloneTable !== '' ? $standaloneTable : null,
+        $fu->showCollectiveCategories()
+    );
+}
+
+/**
+ * Names the category archive rows and orders them by name, unnamed ones
+ * (shown as "Whole Collective") first.
+ *
+ * @param array<int, array<string, mixed>> $rows  Rows with a cat_id.
+ * @param array<int, string>               $names Name keyed by category ID.
+ * @return list<array<string, mixed>>
+ */
+function fu_sort_archive_categories(array $rows, array $names): array
+{
+    $sortKey = static fn (array $row): string => mb_strtolower($names[(int) $row['cat_id']] ?? '');
+
+    usort($rows, static fn (array $a, array $b): int => strcmp($sortKey($a), $sortKey($b)));
+
+    return array_map(static function (array $row) use ($names): array {
+        $name            = $names[(int) $row['cat_id']] ?? '';
+        $row['cat_name'] = $name !== '' ? $name : 'Whole Collective';
+
+        return $row;
+    }, $rows);
 }
 
 /**

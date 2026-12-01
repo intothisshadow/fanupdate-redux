@@ -90,6 +90,63 @@ class CategoryRepository implements CategoryRepositoryInterface
         return $row === false ? null : $row;
     }
 
+    public function namesByIds(array $catIds): array
+    {
+        $collectiveIds = [];
+        $standaloneIds = [];
+
+        foreach (array_unique($catIds) as $catId) {
+            if ($catId <= 0) {
+                continue;
+            }
+            // Not isStandaloneId(): without a standalone table, IDs stay unshifted.
+            if ($this->standaloneTable !== null && $catId >= self::STANDALONE_ID_OFFSET) {
+                $standaloneIds[] = $catId - self::STANDALONE_ID_OFFSET;
+            } else {
+                $collectiveIds[] = $catId;
+            }
+        }
+
+        $names = [];
+
+        if ($collectiveIds !== []) {
+            $names = $this->fetchNames(
+                $this->collectiveTable,
+                $this->colId,
+                $this->colSubj,
+                $collectiveIds
+            );
+        }
+
+        if ($standaloneIds !== [] && $this->standaloneTable !== null) {
+            $standalone = $this->fetchNames($this->standaloneTable, 'id', 'name', $standaloneIds);
+            foreach ($standalone as $localId => $name) {
+                $names[$localId + self::STANDALONE_ID_OFFSET] = $name;
+            }
+        }
+
+        return $names;
+    }
+
+    /**
+     * @param list<int> $ids
+     * @return array<int, string>
+     */
+    private function fetchNames(string $table, string $idColumn, string $nameColumn, array $ids): array
+    {
+        $placeholders = implode(', ', array_fill(0, count($ids), '?'));
+        $query        = 'SELECT ' . $idColumn . ' AS cid, ' . $nameColumn . ' AS cname
+            FROM ' . $table . '
+            WHERE ' . $idColumn . ' IN (' . $placeholders . ')';
+
+        $names = [];
+        foreach ($this->db->GetAll($query, $ids) as $row) {
+            $names[(int) $row['cid']] = (string) $row['cname'];
+        }
+
+        return $names;
+    }
+
     public function insertCollective(string $name): int
     {
         $query = 'INSERT INTO ' . $this->collectiveTable . '

@@ -31,6 +31,7 @@ declare(strict_types=1);
 
 require_once(__DIR__ . '/VersionNormalizer.php');
 require_once(__DIR__ . '/CollectiveScriptNormalizer.php');
+require_once(__DIR__ . '/CollectiveColumns.php');
 
 class UpgradeRunner
 {
@@ -72,6 +73,11 @@ class UpgradeRunner
         ],
     ];
 
+    private const COLUMN_DESCRIPTIONS = [
+        'col_id'   => 'Collective table primary key column name. Only relevant when collective_script is not "none". Expected values: Enthusiast = listingid, Fanatically = id, Listing Admin = id.',
+        'col_subj' => 'Collective table subject/name column name. Only relevant when collective_script is not "none". Expected values: Enthusiast = subject, Fanatically = subject, Listing Admin = subject.',
+    ];
+
     /** The pre-`.fu-entry` stock entry_template; only used for the equality check, never written. */
     private const OLD_DEFAULT_ENTRY_TEMPLATE =
         '<h2><a href="{{url}}" title="permanent link to this post">{{title}}</a></h2>
@@ -99,6 +105,7 @@ class UpgradeRunner
         private readonly ?string $legacyCollectiveTable = null,
         private readonly VersionNormalizer $versionNormalizer = new VersionNormalizer(),
         private readonly CollectiveScriptNormalizer $collectiveScriptNormalizer = new CollectiveScriptNormalizer(),
+        private readonly CollectiveColumns $collectiveColumns = new CollectiveColumns(),
     ) {
     }
 
@@ -114,6 +121,10 @@ class UpgradeRunner
         }
 
         if ($this->collectiveTableMigrationPending()) {
+            return true;
+        }
+
+        if ($this->missingCollectiveColumns() !== []) {
             return true;
         }
 
@@ -145,8 +156,9 @@ class UpgradeRunner
         $collectiveTablePending  = $this->collectiveTableMigrationPending();
         $timezonePending         = $this->timezoneMigrationPending();
         $entryTemplatePending    = $this->entryTemplateMigrationPending();
+        $missingColumns          = $this->missingCollectiveColumns();
 
-        if (!$versionBehind && !$schemaPending && !$collectiveScriptPending && !$collectiveTablePending && !$timezonePending && !$entryTemplatePending) {
+        if (!$versionBehind && !$schemaPending && !$collectiveScriptPending && !$collectiveTablePending && !$timezonePending && !$entryTemplatePending && $missingColumns === []) {
             return new UpgradeResult($installedVersion ?? $targetVersion, $targetVersion, [], gmdate('c'));
         }
 
@@ -164,6 +176,10 @@ class UpgradeRunner
 
         if ($collectiveTablePending) {
             $messages[] = $this->migrateLegacyCollectiveTable();
+        }
+
+        foreach ($missingColumns as $key) {
+            $messages[] = $this->repairCollectiveColumn($key);
         }
 
         if ($timezonePending) {
@@ -212,15 +228,48 @@ class UpgradeRunner
             'Which collective/fanlisting script this installation is paired with. Supported: "enthusiast" (Enthusiast), "fanatically" (Fanatically), "listingadmin" (Listing Admin). Use "none" for standalone mode, where FanUpdate manages its own categories table entirely with no external script involved. Editable in Admin -> Options -> Collective Source.'
         );
 
-        if ($this->legacyColId !== null && $this->legacyColId !== '') {
-            $this->repository->setOptionValue('col_id', $this->legacyColId, 'Collective table primary key column name. Only relevant when collective_script is not "none". Expected values: Enthusiast = listingid, Fanatically = id, Listing Admin = id.');
-        }
-
-        if ($this->legacyColSubj !== null && $this->legacyColSubj !== '') {
-            $this->repository->setOptionValue('col_subj', $this->legacyColSubj, 'Collective table subject/name column name. Only relevant when collective_script is not "none". Expected values: Enthusiast = subject, Fanatically = subject, Listing Admin = subject.');
-        }
+        $this->repository->setOptionValue(
+            'col_id',
+            $this->collectiveColumns->idColumn($normalized, (string) $this->legacyColId),
+            self::COLUMN_DESCRIPTIONS['col_id']
+        );
+        $this->repository->setOptionValue(
+            'col_subj',
+            $this->collectiveColumns->subjectColumn($normalized, (string) $this->legacyColSubj),
+            self::COLUMN_DESCRIPTIONS['col_subj']
+        );
 
         return 'Migrated collective-script configuration from blog-config.php into the database (collective_script = "' . $normalized . '").';
+    }
+
+    /**
+     * Column options that are missing or blank on an install whose
+     * collective_script is already stored.
+     *
+     * @return list<string>
+     */
+    private function missingCollectiveColumns(): array
+    {
+        if ((string) $this->repository->getOptionValue('collective_script') === '') {
+            return [];
+        }
+
+        return array_values(array_filter(
+            array_keys(self::COLUMN_DESCRIPTIONS),
+            fn (string $key): bool => (string) $this->repository->getOptionValue($key) === ''
+        ));
+    }
+
+    private function repairCollectiveColumn(string $key): string
+    {
+        $script = (string) $this->repository->getOptionValue('collective_script');
+        $value  = $key === 'col_id'
+            ? $this->collectiveColumns->idColumn($script, '')
+            : $this->collectiveColumns->subjectColumn($script, '');
+
+        $this->repository->setOptionValue($key, $value, self::COLUMN_DESCRIPTIONS[$key]);
+
+        return 'Restored the missing option "' . $key . '" = ' . $value . '.';
     }
 
     /**

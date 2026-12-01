@@ -347,7 +347,8 @@ class FanUpdate
     /**
      * Resolves collective_script/col_id/col_subj from the options table,
      * falling back (read-only) to blog-config.php's legacy values on
-     * installs that haven't run the migration yet.
+     * installs that haven't run the migration yet. Missing or unusable column
+     * names get the script's defaults.
      */
     private function resolveCollectiveScriptConfig(): void
     {
@@ -356,25 +357,25 @@ class FanUpdate
         $storedScript = $this->getOpt('collective_script', true);
 
         if ($storedScript !== false && $storedScript !== '') {
-            $this->_cfg['collective_script'] = (string) $storedScript;
+            $script  = (string) $storedScript;
+            $colId   = (string) $this->getOpt('col_id', true);
+            $colSubj = (string) $this->getOpt('col_subj', true);
+        } else {
+            $legacyShorthand = (string) ($fanupdate['collective_script'] ?? 'n');
+            if ($legacyShorthand === '') {
+                $legacyShorthand = 'n';
+            }
 
-            $colId   = $this->getOpt('col_id', true);
-            $colSubj = $this->getOpt('col_subj', true);
-
-            $this->_cfg['col_id']   = ($colId !== false)   ? (string) $colId   : '';
-            $this->_cfg['col_subj'] = ($colSubj !== false) ? (string) $colSubj : '';
-
-            return;
+            $script  = (new CollectiveScriptNormalizer())->normalize($legacyShorthand);
+            $colId   = (string) ($coltable[$legacyShorthand]['id']      ?? '');
+            $colSubj = (string) ($coltable[$legacyShorthand]['subject'] ?? '');
         }
 
-        $legacyShorthand = (string) ($fanupdate['collective_script'] ?? 'n');
-        if ($legacyShorthand === '') {
-            $legacyShorthand = 'n';
-        }
+        $columns = new CollectiveColumns();
 
-        $this->_cfg['collective_script'] = (new CollectiveScriptNormalizer())->normalize($legacyShorthand);
-        $this->_cfg['col_id']            = (string) ($coltable[$legacyShorthand]['id']      ?? '');
-        $this->_cfg['col_subj']          = (string) ($coltable[$legacyShorthand]['subject'] ?? '');
+        $this->_cfg['collective_script'] = $script;
+        $this->_cfg['col_id']            = $columns->idColumn($script, $colId);
+        $this->_cfg['col_subj']          = $columns->subjectColumn($script, $colSubj);
     }
 
     /**

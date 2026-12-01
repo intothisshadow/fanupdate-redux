@@ -73,8 +73,17 @@ if (isset($_POST['action']) && $_POST['action'] === 'update' && !$fu->verifyCsrf
         'collective_table'   => $collectiveTable,
     ];
 
-    $ok = true;
-    foreach ($updates as $key => $value) {
+    $columns = new CollectiveColumns();
+    $ok      = true;
+
+    foreach (['col_id' => 'primary key column', 'col_subj' => 'subject/name column'] as $key => $label) {
+        if (!$columns->isValidName($updates[$key])) {
+            $ok = false;
+            $fu->addErr('Settings not saved: enter a valid <strong>' . $label . '</strong> name (letters, numbers and underscores).');
+        }
+    }
+
+    foreach ($ok ? $updates : [] as $key => $value) {
         if ($optionService->updateOption($key, $value) === null) {
             $ok = false;
             $fu->addErr('Failed to update <strong>' . htmlspecialchars($key, ENT_QUOTES, 'UTF-8') . '</strong>.');
@@ -177,7 +186,7 @@ $fu->reportErrors();
         <input type="text" id="col_id" name="col_id"
                value="<?php echo htmlspecialchars($currentColId, ENT_QUOTES, 'UTF-8'); ?>" />
         <p class="hint small" style="margin-top:3px;">
-            Only relevant when Collective script isn't "None". Expected values: Enthusiast =
+            Required. Expected values: None = <code>fl_id</code>, Enthusiast =
             <code>listingid</code>, Fanatically = <code>id</code>, Listing Admin = <code>id</code>. Auto-filled when you choose a
             known script above, but always editable.
         </p>
@@ -190,7 +199,7 @@ $fu->reportErrors();
         <input type="text" id="col_subj" name="col_subj"
                value="<?php echo htmlspecialchars($currentColSubj, ENT_QUOTES, 'UTF-8'); ?>" />
         <p class="hint small" style="margin-top:3px;">
-            Only relevant when Collective script isn't "None". Expected values: Enthusiast =
+            Required. Expected values: None = <code>fl_subject</code>, Enthusiast =
             <code>subject</code>, Fanatically = <code>subject</code>, Listing Admin = <code>subject</code>. Auto-filled when you choose a
             known script above, but always editable.
         </p>

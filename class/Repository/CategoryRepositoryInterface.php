@@ -49,6 +49,15 @@ interface CategoryRepositoryInterface
     public function findById(int $catId): ?array;
 
     /**
+     * Names for the given category IDs, from whichever table each ID belongs
+     * to. IDs without a category (including 0) are left out.
+     *
+     * @param list<int> $catIds
+     * @return array<int, string> Name keyed by category ID.
+     */
+    public function namesByIds(array $catIds): array;
+
+    /**
      * Inserts directly into the collective table; only meaningful when it is
      * the standalone store. Callers should use insertStandalone().
      *

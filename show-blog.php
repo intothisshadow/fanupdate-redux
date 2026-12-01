@@ -62,26 +62,20 @@ GROUP BY get_monthx ORDER BY get_monthx DESC';
         <ul class="fu-archive-list">
             <?php
 
-            $query = 'SELECT j.cat_id, c.' . $fu->getOpt('col_subj') . ' AS cat_name, COUNT(b.entry_id) AS num_entry
+            $query = 'SELECT j.cat_id, COUNT(b.entry_id) AS num_entry
 FROM ' . $fu->getOpt('catjoin_table') . ' j
 JOIN ' . $fu->getOpt('blog_table') . ' b ON j.entry_id=b.entry_id
-LEFT JOIN ' . $fu->getOpt('collective_table') . ' c ON j.cat_id=c.' . $fu->getOpt('col_id') . '
 WHERE b.is_public > 0 AND b.added <= UTC_TIMESTAMP()
-GROUP BY j.cat_id
-ORDER BY c.' . $fu->getOpt('col_subj') . ' ASC';
+GROUP BY j.cat_id';
 
-            $fu->db->Execute($query);
+            $rows  = $fu->db->GetAll($query);
+            $names = fu_category_repository($fu)->namesByIds(
+                array_map(static fn (array $row): int => (int) $row['cat_id'], $rows)
+            );
 
-            while ($row = $fu->db->ReadRecord()) {
-
-                if (empty($row['cat_name'])) {
-                    $row['cat_name'] = 'Whole Collective';
-                }
-
+            foreach (fu_sort_archive_categories($rows, $names) as $row) {
                 echo '<li class="fu-archive-item"><a href="' . $fu->getCleanSelf() . '?c=' . $row['cat_id'] . '">' . $row['cat_name'] . '</a> <span class="fu-archive-count">(' . $row['num_entry'] . ")</span></li>\n";
             }
-
-            $fu->db->FreeResult();
 
             ?>
         </ul>

@@ -30,12 +30,7 @@ if (isset($_GET['c'])) {
     if ($c === 0) {
         $subject = 'Collective';
     } else {
-        $query_cat = 'SELECT c.' . $fu->getOpt('col_subj') . ' AS cat_name
-        FROM ' . $fu->getOpt('catjoin_table') . ' j
-        JOIN ' . $fu->getOpt('collective_table') . ' c ON j.cat_id=c.' . $fu->getOpt('col_id') . '
-        WHERE j.cat_id = ?';
-
-        $subject = $fu->db->GetFirstCell($query_cat, [$c]);
+        $subject = fu_category_repository($fu)->namesByIds([$c])[$c] ?? 'Category ' . $c;
     }
 
     $feed->setTitle($fu->getOpt('site_name') . ': ' . $subject);

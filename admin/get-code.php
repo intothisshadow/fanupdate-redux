@@ -42,12 +42,8 @@ if ($is_category) {
 
     $sql_id = (int) $_GET['cat'];
 
-    $query = 'SELECT ' . $fu->getOpt('col_subj') . ' AS cat_name
-      FROM ' . $fu->getOpt('collective_table') . '
-      WHERE ' . $fu->getOpt('col_id') . ' = ? LIMIT 1';
-
-    $subject = $fu->db->GetFirstCell($query, [$sql_id]);
-    if (empty($subject)) {
+    $subject = fu_category_repository($fu)->namesByIds([$sql_id])[$sql_id] ?? '';
+    if ($subject === '') {
         $subject = 'category ' . $sql_id;
     }
 } else {

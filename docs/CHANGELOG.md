@@ -7,6 +7,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Security
+
+- **Unsafe return address on comment submission (FP-61)** — the comment script trusted the form's hidden `returnto` field, so a forged form on another site could run script on the "Comment Submitted" page (cross-site scripting) or send a visitor to any website (open redirect). Only addresses on your own site are now accepted: a path, or a full URL on the host of your `blog_page` or `install_url` option. Anything else is ignored. The built-in comment form needs no changes; check a custom `returnto` value if it points to another host, such as the `www` variant of your domain.
+
 ### Added
 
 - **PHP 8.6 supported (FP-55)** — FanUpdate Redux now officially supports PHP 8.2 through 8.6. No code changes were needed.

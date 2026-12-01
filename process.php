@@ -54,10 +54,19 @@ if (isset($_POST['submit_comment'])) {
     // Absent or non-string fields keep their defaults; unknown keys are ignored.
     $clean = array_merge($clean, clean_input(array_filter(array_intersect_key($_POST, $clean), 'is_string')));
 
+    // Checking a full URL needs the configured site addresses.
+    if (preg_match('!^https?:!i', $clean['returnto'])) {
+        $fu->addOptFromDb();
+    }
+    $clean['returnto'] = fu_safe_return_url(
+        $clean['returnto'],
+        [(string) $fu->getOpt('blog_page'), (string) $fu->getOpt('install_url')]
+    );
+
     $result_string = '';
 
     // ── SILENT BOT GATES ─────────────────────────────────────────────────────
-    // Run before any DB access; failures get a fake-success response so bots get no signal.
+    // Failures get a fake-success response so bots get no signal.
 
     $bot_detected = false;
 
@@ -449,7 +458,7 @@ if (isset($_POST['submit_comment'])) {
 
     if ($_POST['submit_comment'] !== 'ajax') {
         if ($clean['returnto'] !== '') {
-            echo '<p><a href="' . $clean['returnto'] . '">Return to the previous page</a>.</p>' . "\n";
+            echo '<p><a href="' . htmlspecialchars($clean['returnto'], ENT_QUOTES, 'UTF-8') . '">Return to the previous page</a>.</p>' . "\n";
         }
         $fu->getFooter(false);
     }

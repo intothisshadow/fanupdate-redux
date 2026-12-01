@@ -353,6 +353,50 @@ function is_url(string $url): bool
 // _____________________________________________ SECURITY
 
 /**
+ * A visitor-supplied "return to" URL if it stays on this site, otherwise ''.
+ * Accepts relative paths, plus http(s) URLs on the host and port of one of
+ * $siteUrls. Spaces and non-ASCII bytes come back percent-encoded. The result
+ * is not HTML-escaped.
+ *
+ * @param list<string> $siteUrls
+ */
+function fu_safe_return_url(string $url, array $siteUrls): string
+{
+    $url = trim($url, ' ');
+
+    // Browsers drop tabs and newlines inside URLs and read "\" as "/".
+    if (preg_match('/[\x00-\x1F\x7F\\\\]/', $url) || str_starts_with($url, '//')) {
+        return '';
+    }
+
+    if (preg_match('/^[a-z][a-z0-9+.\-]*:/i', $url)) {
+        $origin = fu_url_origin($url);
+        if ($origin === null || !in_array($origin, array_map('fu_url_origin', $siteUrls), true)) {
+            return '';
+        }
+    }
+
+    return (string) preg_replace_callback(
+        '/[^\x21-\x7E]/',
+        static fn (array $match): string => rawurlencode($match[0]),
+        $url
+    );
+}
+
+/** "host" or "host:port" of an http(s) URL; null if it has another form or carries credentials. */
+function fu_url_origin(string $url): ?string
+{
+    if (!preg_match('!^(https?)://([^/?#@:\[\]]+|\[[0-9a-f:.]+\])(?::(\d*))?(?=[/?#]|$)!i', $url, $match)) {
+        return null;
+    }
+
+    $port        = $match[3] ?? '';
+    $defaultPort = strtolower($match[1]) === 'https' ? '443' : '80';
+
+    return strtolower($match[2]) . ($port === '' || $port === $defaultPort ? '' : ':' . $port);
+}
+
+/**
  * Whether install.php is still under $installPath. Its self-deletion can
  * fail silently, and a leftover copy is a security risk, so the admin
  * notices use this to keep warning until it is gone.

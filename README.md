@@ -256,6 +256,9 @@ See the corresponding rules in **Admin → Category → Get Code**'s CSS starter
 | `{{fanuemail}}` | Remembered commenter email |
 | `{{fanuurl}}` | Remembered commenter URL |
 | `{{captcha_image}}` | URL of the CAPTCHA image |
+| `{{returnto}}` | Page to return to after commenting |
+
+If your template sets its own `returnto` value, use a path on your site (such as `/blog.php`) or a full URL on the same host as your `blog_page` or `install_url` option. Any other value is ignored, so the visitor is not redirected and gets no "Return to the previous page" link.
 
 ### Footer template variables
 
@@ -340,7 +343,7 @@ The `uploads/` directory is protected by an auto-written `.htaccess` that blocks
 
 ## Spam protection
 
-FanUpdate uses four automatic layers that run before any database access and before any user-visible error is shown. Failed checks produce a fake-success response so bots get no signal.
+FanUpdate uses four automatic layers that run before a comment is processed and before any user-visible error is shown. Failed checks produce a fake-success response so bots get no signal.
 
 ### Layer 1 — Honeypot (zero user friction)
 

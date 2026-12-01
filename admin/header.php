@@ -32,6 +32,10 @@ $fuAssetPrefix = (dirname((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === __DI
 
 // Cache-buster so a version bump can't pair stale cached JS/CSS with new markup.
 $fuAssetVersion = urlencode(FU_VERSION);
+
+// Starts the session, which sends headers, so it must run before any output
+// (servers with output_buffering off).
+$fuCsrfToken = $this->generateCsrfToken();
 ?><!DOCTYPE html>
 <html lang="en">
 
@@ -57,7 +61,7 @@ $fuAssetVersion = urlencode(FU_VERSION);
     <link rel="shortcut icon" href="<?php echo $fuAssetPrefix; ?>favicon.ico" />
 
     <?php /* Page values reach the scripts through <meta> tags, not inline scripts, so the admin works under a strict script-src CSP. */ ?>
-    <meta name="fu-csrf-token" content="<?php echo htmlspecialchars($this->generateCsrfToken(), ENT_QUOTES, 'UTF-8'); ?>" />
+    <meta name="fu-csrf-token" content="<?php echo htmlspecialchars($fuCsrfToken, ENT_QUOTES, 'UTF-8'); ?>" />
     <?php /* Must match the ?v= query string on the style.css/style-night.css <link> tags, or fanupdate-admin.js's href comparison breaks. */ ?>
     <meta name="fu-asset-version" content="<?php echo htmlspecialchars($fuAssetVersion, ENT_QUOTES, 'UTF-8'); ?>" />
 

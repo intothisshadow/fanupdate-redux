@@ -238,7 +238,7 @@ class SqlConnection
             $this->max_results = $max_results;
         }
 
-        $this->page = isset($_GET['p']) ? (int) $_GET['p'] : 1;
+        $this->page = isset($_GET['p']) ? max(1, (int) $_GET['p']) : 1;
 
         $sql_without_order = preg_replace('/\s+ORDER\s+BY\s+.+$/is', '', $Sql);
         $count_sql = 'SELECT COUNT(*) FROM (' . $sql_without_order . ') AS _fu_count_sub';
@@ -498,7 +498,7 @@ class SqlConnection
         }
 
         $total_pages = (int) ceil($this->total_results / $this->max_results);
-        $clean_uri   = htmlspecialchars(clean_input($_SERVER['REQUEST_URI']));
+        $clean_uri   = htmlspecialchars(fu_local_path(clean_input($_SERVER['REQUEST_URI'])));
 
         if ($this->page === 1 && empty($_GET['p'])) {
             $clean_uri .= empty($_GET) ? '?p=1' : '&amp;p=1';

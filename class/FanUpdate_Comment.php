@@ -96,7 +96,14 @@ class FanUpdate_Comment
 
     public function getBodyFormatted(): string
     {
-        return wpautop($this->getBody(), true, false);
+        // Comments saved by earlier versions may hold script links made from [URL] tags.
+        $body = (string) preg_replace(
+            '!(<a href=")(?:javascript|vbscript|data):[^"]*"!i',
+            '$1#"',
+            $this->getBody()
+        );
+
+        return wpautop($body, true, false);
     }
 
     public function getAbstract(int $words = 0, bool $strip_tags = false): string
@@ -212,7 +219,8 @@ class FanUpdate_Comment
         $name = htmlspecialchars($this->getName());
         $url  = $this->getUrl();
 
-        if ($url !== '' && filter_var($url, FILTER_VALIDATE_URL)) {
+        // FILTER_VALIDATE_URL alone accepts "javascript://..." URLs.
+        if (preg_match('!^https?://!i', $url) && filter_var($url, FILTER_VALIDATE_URL)) {
             return '<a href="' . htmlspecialchars($url) . '" rel="nofollow">' . $name . '</a>';
         }
 
@@ -234,11 +242,14 @@ class FanUpdate_Comment
                 . '{{body}}';
         }
 
-        $template = str_replace('{{id}}', (string) $this->getID(), $template);
-        $template = str_replace('{{name}}', $this->getCommenterLink(), $template);
-        $template = str_replace('{{gravatar}}', $this->getGravatar(), $template);
-        $template = str_replace('{{date}}', $this->getDateFormatted(), $template);
-        $template = str_replace('{{body}}', $this->getBodyFormatted(), $template);
+        // strtr() so a commenter named "{{body}}" cannot pull markup into an attribute.
+        $template = strtr($template, [
+            '{{id}}'       => (string) $this->getID(),
+            '{{name}}'     => $this->getCommenterLink(),
+            '{{gravatar}}' => $this->getGravatar(),
+            '{{date}}'     => $this->getDateFormatted(),
+            '{{body}}'     => $this->getBodyFormatted(),
+        ]);
 
         // Keep "comment" alongside "fu-comment": this wrapper isn't DB-configurable,
         // so existing skins' `.comment` CSS must keep matching.

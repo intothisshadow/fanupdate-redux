@@ -224,7 +224,9 @@ function fuTinyLoadMediaPage(page) {
             });
         })
         .catch(err => {
-            grid.innerHTML = '<p class="hint small">Could not load images: ' + err.message + '</p>';
+            // A parse error can quote the response body, so set it as text.
+            grid.innerHTML = '<p class="hint small"></p>';
+            grid.firstChild.textContent = 'Could not load images: ' + err.message;
         });
 }
 

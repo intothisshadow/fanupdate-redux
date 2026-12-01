@@ -145,9 +145,12 @@ class NewsFeedFetcher implements NewsFeedFetcherInterface
                 break;
             }
 
+            // The Dashboard links to this, so no "javascript:" or other schemes.
+            $link = $this->firstChildText($itemNode, 'link');
+
             $items[] = [
                 'title'       => $this->firstChildText($itemNode, 'title'),
-                'link'        => $this->firstChildText($itemNode, 'link'),
+                'link'        => preg_match('!^https?://!i', $link) ? $link : '',
                 'date'        => $this->firstChildText($itemNode, 'pubDate'),
                 'description' => $this->firstChildText($itemNode, 'description'),
             ];

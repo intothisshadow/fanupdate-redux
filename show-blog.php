@@ -51,7 +51,7 @@ GROUP BY get_monthx, get_month ORDER BY get_monthx DESC';
             $fu->db->Execute($query);
 
             while ($row = $fu->db->ReadRecord()) {
-                echo '<li class="fu-archive-item"><a href="' . $fu->getCleanSelf() . '?m=' . $row['get_monthx'] . '">' . $row['get_month'] . '</a> <span class="fu-archive-count">(' . $row['num_entry'] . ")</span></li>\n";
+                echo '<li class="fu-archive-item"><a href="' . htmlspecialchars($fu->getCleanSelf(), ENT_QUOTES, 'UTF-8') . '?m=' . $row['get_monthx'] . '">' . $row['get_month'] . '</a> <span class="fu-archive-count">(' . $row['num_entry'] . ")</span></li>\n";
             }
             $fu->db->FreeResult();
 
@@ -74,7 +74,7 @@ GROUP BY j.cat_id';
             );
 
             foreach (fu_sort_archive_categories($rows, $names) as $row) {
-                echo '<li class="fu-archive-item"><a href="' . $fu->getCleanSelf() . '?c=' . $row['cat_id'] . '">' . $row['cat_name'] . '</a> <span class="fu-archive-count">(' . $row['num_entry'] . ")</span></li>\n";
+                echo '<li class="fu-archive-item"><a href="' . htmlspecialchars($fu->getCleanSelf(), ENT_QUOTES, 'UTF-8') . '?c=' . $row['cat_id'] . '">' . htmlspecialchars($row['cat_name'], ENT_QUOTES, 'UTF-8') . '</a> <span class="fu-archive-count">(' . $row['num_entry'] . ")</span></li>\n";
             }
 
             ?>

@@ -275,6 +275,9 @@ function myErrorHandler(int $errno, string $errstr, string $errfile, int $errlin
         fu_log_php_error(fu_php_error_level($errno), $errstr, $errfile, $errline);
     }
 
+    // Messages can quote request or database text. Quotes stay literal for the checks below.
+    $errstr = htmlspecialchars($errstr, ENT_NOQUOTES, 'UTF-8');
+
     switch ($errno) {
         case E_USER_ERROR:
             echo '<p class="error"><strong>ERROR:</strong> ' . $errstr . "</p>\n";
@@ -381,6 +384,18 @@ function fu_safe_return_url(string $url, array $siteUrls): string
         static fn (array $match): string => rawurlencode($match[0]),
         $url
     );
+}
+
+/**
+ * A request path (PHP_SELF, REQUEST_URI) that cannot point off the site: a
+ * leading "//host" is collapsed to "/". The result is not HTML-escaped.
+ */
+function fu_local_path(string $path): string
+{
+    // Browsers drop tabs and newlines inside URLs and read "\" as "/".
+    $path = (string) preg_replace('/[\x00-\x1F\x7F]+/', '', $path);
+
+    return (string) preg_replace('!^ *[/\\\\][ /\\\\]*!', '/', $path);
 }
 
 /** "host" or "host:port" of an http(s) URL; null if it has another form or carries credentials. */
@@ -570,7 +585,8 @@ function make_clickable(string $ret): string
 
     $ret = preg_replace(
         [
-            '#([\s>])([\w]+?://[\w\#$%&~/.\-;:=,?@\[\]+]+)#is',
+            // Web and FTP only: "javascript://%0A..." would run script.
+            '#([\s>])((?:https?|ftps?)://[\w\#$%&~/.\-;:=,?@\[\]+]+)#is',
             '#([\s>])((www|ftp)\.[\w\#$%&~/.\-;:=,?@\[\]+]+)#is',
         ],
         [

@@ -35,7 +35,8 @@ if (isset($_GET['c'])) {
 
     $feed->setTitle($fu->getOpt('site_name') . ': ' . $subject);
     $feed->setLink($fu->getOpt('blog_page') . '?c=' . $c);
-    $feed->setDescription('The latest updates for ' . $subject . ' from ' . $fu->getOpt('site_name') . '.');
+    // Feed readers render descriptions as HTML.
+    $feed->setDescription('The latest updates for ' . htmlspecialchars($subject, ENT_NOQUOTES, 'UTF-8') . ' from ' . $fu->getOpt('site_name') . '.');
 
     $query = 'SELECT b.*, COUNT(c.comment_id) AS num_comments
     FROM ' . $fu->getOpt('blog_table') . ' b

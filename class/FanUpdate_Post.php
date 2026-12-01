@@ -242,7 +242,7 @@ class FanUpdate_Post
             return 'Uncategorised';
         }
 
-        $base  = $this->fu->getCleanSelf();
+        $base  = htmlspecialchars($this->fu->getCleanSelf());
         $links = [];
 
         foreach ($cats as $row) {
@@ -272,12 +272,6 @@ class FanUpdate_Post
                 . '</div>';
         }
 
-        $template = str_replace('{{id}}', (string) $this->getID(), $template);
-        $template = str_replace('{{title}}', htmlspecialchars($this->getTitle()), $template);
-        $template = str_replace('{{url}}', htmlspecialchars($this->getUrl()), $template);
-        $template = str_replace('{{date}}', $this->getDateFormatted(), $template);
-        $template = str_replace('{{category}}', $this->getCategoryLinks(), $template);
-
         if ($this->commentsOn()) {
             $num      = (int) ($this->params['num_comments'] ?? 0);
             $label    = $num === 1 ? '1 comment' : $num . ' comments';
@@ -285,15 +279,22 @@ class FanUpdate_Post
         } else {
             $cmt_link = 'Comments off';
         }
-        $template = str_replace('{{comment_link}}', $cmt_link, $template);
 
         $body   = $this->getBody();
         $limit  = (int) $this->fu->getOpt('abstract_word_count');
         if ($abstract && $limit > 0) {
             $body = truncate_wc($body, $limit);
         }
-        $template = str_replace('{{body}}', wpautop($body, true, true), $template);
 
-        echo $template . "\n";
+        // strtr() never re-reads substituted values for placeholders.
+        echo strtr($template, [
+            '{{id}}'           => (string) $this->getID(),
+            '{{title}}'        => htmlspecialchars($this->getTitle()),
+            '{{url}}'          => htmlspecialchars($this->getUrl()),
+            '{{date}}'         => $this->getDateFormatted(),
+            '{{category}}'     => $this->getCategoryLinks(),
+            '{{comment_link}}' => $cmt_link,
+            '{{body}}'         => wpautop($body, true, true),
+        ]) . "\n";
     }
 }

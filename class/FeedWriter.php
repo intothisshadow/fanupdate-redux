@@ -237,7 +237,9 @@ class FeedWriter
 
         if (is_array($attributes)) {
             foreach ($attributes as $key => $value) {
-                $attrText .= ' ' . $key . '="' . $value . '"';
+                // Values taken from entry HTML may already contain entities.
+                $attrText .= ' ' . $key . '="'
+                    . htmlspecialchars((string) $value, ENT_XML1 | ENT_QUOTES, 'UTF-8', false) . '"';
             }
         }
 
@@ -263,7 +265,8 @@ class FeedWriter
                 }
             } else {
                 $nodeText .= $doCDATA
-                    ? (string) $tagContent
+                    // "]]>" in the content would end the CDATA section early.
+                    ? str_replace(']]>', ']]]]><![CDATA[>', (string) $tagContent)
                     : htmlspecialchars((string) $tagContent, ENT_XML1 | ENT_QUOTES, 'UTF-8');
             }
 

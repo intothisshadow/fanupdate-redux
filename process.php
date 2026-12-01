@@ -304,9 +304,11 @@ if (isset($_POST['submit_comment'])) {
                         $clean['comment'] = str_replace('[Q]', '<blockquote>', $clean['comment']);
                         $clean['comment'] = str_replace('[/Q]', '</blockquote>', $clean['comment']);
 
-                        // BBCode links must be valid absolute URLs (prevents XSS).
-                        $clean['comment'] = preg_replace("!\[URL=([\w]+?://[\w#$%&~/.\-;:=,?@\[\]+]+)](.*?)\[/URL]!", "<a href=\"\\1\">\\2</a>", $clean['comment']);
-                        $clean['comment'] = preg_replace("!\[URL]([\w]+?://[\w#$%&~/.\-;:=,?@\[\]+]+)\[/URL]!", "<a href=\"\\1\">\\1</a>", $clean['comment']);
+                        // BBCode links must be absolute web or FTP URLs (prevents XSS).
+                        // The lookahead keeps one link's URL from running into the next link.
+                        $url_pattern = '(?i:https?|ftps?)://(?:(?!\[/URL])[\w#$%&~/.\-;:=,?@\[\]+])+';
+                        $clean['comment'] = preg_replace('{\[URL=(' . $url_pattern . ')](.*?)\[/URL]}', '<a href="\\1">\\2</a>', $clean['comment']);
+                        $clean['comment'] = preg_replace('{\[URL](' . $url_pattern . ')\[/URL]}', '<a href="\\1">\\1</a>', $clean['comment']);
 
                         // Cookie flags: httponly is off so JS can pre-fill the comment form;
                         // SameSite=Lax (not Strict) so it survives cross-page navigation.

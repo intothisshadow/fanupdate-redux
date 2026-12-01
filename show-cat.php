@@ -87,7 +87,7 @@ if (!isset($cat_id) || !is_numeric($cat_id)) {
                 echo "<ul class=\"fu-archive-list\">\n";
             }
 
-            echo '<li class="fu-archive-item"><span class="date">' . $post->getDateFormatted() . ':</span> <a href="' . $post->getUrl() . '">' . $post->getTitle() . "</a></li>\n";
+            echo '<li class="fu-archive-item"><span class="date">' . $post->getDateFormatted() . ':</span> <a href="' . htmlspecialchars($post->getUrl(), ENT_QUOTES, 'UTF-8') . '">' . htmlspecialchars($post->getTitle(), ENT_QUOTES, 'UTF-8') . "</a></li>\n";
 
             $lastyear = $year;
 

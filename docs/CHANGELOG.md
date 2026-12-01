@@ -10,6 +10,10 @@ All notable changes to this project are documented here.
 ### Security
 
 - **Unsafe return address on comment submission (FP-61)** — the comment script trusted the form's hidden `returnto` field, so a forged form on another site could run script on the "Comment Submitted" page (cross-site scripting) or send a visitor to any website (open redirect). Only addresses on your own site are now accepted: a path, or a full URL on the host of your `blog_page` or `install_url` option. Anything else is ignored. The built-in comment form needs no changes; check a custom `returnto` value if it points to another host, such as the `www` variant of your domain.
+- **Script injection through page addresses (FP-62)** — a crafted link to your blog or category page could add script to the page (cross-site scripting) through the archive and category links. Addresses crafted in a similar way could send the login form, the logout redirect or the page-number links to another website. All of these are now escaped and kept on your site. Category names and entry titles in the archive lists are escaped too, so any HTML typed into them now shows as text.
+- **Script links in comments (FP-62)** — a visitor could post a `[URL]` tag, or a plain address, starting with `javascript:` that ran script when clicked. Comments, commenter website links and automatic links now allow only `http`, `https`, `ftp` and `ftps` addresses; `[URL]` tags with any other address stay as typed. Script links in comments saved earlier are disabled when shown. If you use automatic links for other kinds of address in entries, write those links in HTML.
+- **Script injection through a commenter's name (FP-62)** — a name written as a template placeholder such as `{{body}}` could turn the comment text into script. Placeholders are now filled in once, so text from a name or title is never expanded.
+- **Smaller injection gaps (FP-62)** — also closed: database error messages that repeated search text without escaping it (and a page number below 1 that caused such an error), comment text able to break the comment feed's XML, non-web links from the Dashboard news feed, and unescaped values in feed attributes, smiley images and the editor's image picker.
 
 ### Added
 
@@ -18,6 +22,7 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- **Two links in one comment (FP-62)** — two `[URL]` tags on the same line were merged into one broken link. Each now becomes its own link.
 - **Comments disappearing without being saved (FP-59)** — comments posted from the comment form with JavaScript on were treated as spam: visitors saw "your comment has been held for moderation", but nothing was saved and nothing appeared in the admin. They are saved again. Those lost comments cannot be recovered. The **Remember me** box also works with the older default comment form.
 - **Bot comments crashing the comment script (FP-58)** — a comment submission missing fields such as name, email or URL, or sending them in an unexpected form, caused a fatal PHP error in `process.php`. So did a submission without an `Accept-Language` header while points scoring was on. Missing fields are now treated as empty.
 - **One error filling the Error log (FP-57)** — on PHP 8.3 and newer, a single unexpected crash could be logged thousands of times in **Admin → Logs → Errors** and end in a `Maximum call stack size` error that hid the real cause. It is now logged once, and PHP reports the original error as usual.

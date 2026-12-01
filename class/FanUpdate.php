@@ -92,7 +92,7 @@ class FanUpdate
             (string) $this->getOpt('dbname')
         );
 
-        $this->_clean_self = clean_input($_SERVER['PHP_SELF']);
+        $this->_clean_self = fu_local_path(clean_input($_SERVER['PHP_SELF']));
 
         $this->_cfg['entry_template'] =
             '<div class="fu-entry">' . "\n"
@@ -121,6 +121,7 @@ class FanUpdate
 
     // ── accessors ───────────────────────────────────────────────────────────
 
+    /** The current page's path, including any PATH_INFO. Escape it before printing. */
     public function getCleanSelf(): string
     {
         return $this->_clean_self;
@@ -534,7 +535,9 @@ class FanUpdate
 
     public function makeSmiley(string $txt, string $img): string
     {
-        return '<img src="' . $this->getOpt('install_url') . '/assets/images/smilies/' . $img . '" alt="' . htmlspecialchars($txt) . '" />';
+        $src = $this->getOpt('install_url') . '/assets/images/smilies/' . $img;
+
+        return '<img src="' . htmlspecialchars($src) . '" alt="' . htmlspecialchars($txt) . '" />';
     }
 
     public function replaceSmilies(string $txt): string
@@ -667,7 +670,8 @@ class FanUpdate
             }
             $this->setAuthCookie('fu_username', '', time() - 36000);
             $this->setAuthCookie('fu_token', '', time() - 36000);
-            header('Location: ' . clean_input($_SERVER['PHP_SELF']));
+            // SCRIPT_NAME, unlike PHP_SELF, carries nothing appended to the URL.
+            header('Location: ' . fu_local_path((string) $_SERVER['SCRIPT_NAME']));
             exit;
         }
 
@@ -757,7 +761,7 @@ class FanUpdate
         if ($showform) {
             $this->getHeader('Login');
             ?>
-            <form action="<?php echo clean_input($_SERVER['REQUEST_URI']); ?>" method="post">
+            <form action="<?php echo htmlspecialchars(fu_local_path((string) $_SERVER['REQUEST_URI']), ENT_QUOTES, 'UTF-8'); ?>" method="post">
                 <?php echo $this->csrfField(); ?>
                 <?php $this->reportErrors(); ?>
                 <p><label for="username">Username:</label>
@@ -887,13 +891,16 @@ class FanUpdate
                         $captcha_url = htmlspecialchars($install_url . '/captcha.php', ENT_QUOTES, 'UTF-8');
                         $entry_id    = (string) $post->getID();
 
-                        $form_tpl = str_replace('{{fanuname}}', $fanuname, $form_tpl);
-                        $form_tpl = str_replace('{{fanuemail}}', $fanuemail, $form_tpl);
-                        $form_tpl = str_replace('{{fanuurl}}', $fanuurl, $form_tpl);
-                        $form_tpl = str_replace('{{process_url}}', $process_url, $form_tpl);
-                        $form_tpl = str_replace('{{entry_id}}', $entry_id, $form_tpl);
-                        $form_tpl = str_replace('{{returnto}}', $returnto, $form_tpl);
-                        $form_tpl = str_replace('{{captcha_image}}', $captcha_url, $form_tpl);
+                        // strtr() never re-reads substituted values for placeholders.
+                        $form_tpl = strtr($form_tpl, [
+                            '{{fanuname}}'      => $fanuname,
+                            '{{fanuemail}}'     => $fanuemail,
+                            '{{fanuurl}}'       => $fanuurl,
+                            '{{process_url}}'   => $process_url,
+                            '{{entry_id}}'      => $entry_id,
+                            '{{returnto}}'      => $returnto,
+                            '{{captcha_image}}' => $captcha_url,
+                        ]);
 
                         // Legacy comment_form_template values have no <form> tag;
                         // submitCmtInit() needs id="comments-form".

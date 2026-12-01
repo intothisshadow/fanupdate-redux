@@ -185,10 +185,11 @@ Checked and found safe: comment name, email, URL and body in the admin and on th
 
 ## FP-53. Category-Name Queries Fail: Empty `col_id`/`col_subj`, and Standalone Categories in Hybrid Mode
 
-**Status:** Code shipped in Redux 2.9.0 — the live site check stays in `TODO.md`
+**Status:** Complete — shipped in Redux 2.9.0
 
 ### Approach
 
+- [x] Check the live site's collective option rows against its category table's columns. (After the 2.9.0 update they matched; how they became empty stays unconfirmed.)
 - [x] Fall back to `fl_id`/`fl_subject` in standalone mode; never build a query with an empty or invalid column name.
 - [x] Reject blank or invalid column names on save, and repair missing rows on upgrade.
 - [x] Resolve category names in one shared place that covers standalone categories in hybrid mode.
@@ -203,7 +204,7 @@ Checked and found safe: comment name, email, URL and body in the admin and on th
 
 ## FP-52. Updates Page: Tabbed GitHub / Manual Update Sources
 
-**Status:** Code shipped in Redux 2.9.0 — the remaining live check stays in `TODO.md`
+**Status:** Complete — shipped in Redux 2.9.0
 
 ### Approach
 
@@ -216,6 +217,7 @@ Checked and found safe: comment name, email, URL and body in the admin and on th
 ### Testing
 
 - [x] Page markup tests.
+- [x] Live-verified tab switching by mouse and keyboard, the Check button and its `s` access key, a GitHub download/install, and a ZIP upload with its progress bar.
 
 ------
 

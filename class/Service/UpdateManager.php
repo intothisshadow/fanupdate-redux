@@ -322,7 +322,7 @@ class UpdateManager
      *
      * @return array{ok: bool, error?: string, version?: string, fileCount?: int, removedFileCount?: int, installScriptRemoved?: bool}
      */
-    public function installLatestRelease(): array
+    public function installLatestRelease(bool $acceptUnverified = false): array
     {
         if ($this->installManager === null) {
             return ['ok' => false, 'error' => 'The install manager is not available.'];
@@ -345,6 +345,14 @@ class UpdateManager
             || !is_file($downloadedPath)
         ) {
             return ['ok' => false, 'error' => 'No verified download is ready to install. Download the release first.'];
+        }
+
+        if (!$acceptUnverified && empty($state['downloadedChecksumVerified'])) {
+            return [
+                'ok'    => false,
+                'error' => 'This release published no checksum, so the download could not be verified. '
+                    . 'Tick the confirmation box on the install page to install it anyway.',
+            ];
         }
 
         $result = $this->performInstall($downloadedPath, $downloadedVersion);

@@ -244,7 +244,7 @@ if ($action === 'check') {
     if (!$fu->verifyCsrfOrFail()) {
         // Invalid/missing CSRF token — error already queued.
     } else {
-        $result = $updateManager->installLatestRelease();
+        $result = $updateManager->installLatestRelease(!empty($_POST['accept_unverified']));
 
         if ($result['ok']) {
             $fu->logEvent(LogService::UPDATE_ACTION, 'Installed update: ' . (string) $result['version'] . '.');
@@ -477,6 +477,12 @@ if (($_GET['action'] ?? '') === 'confirm-install') {
               data-bar="fu-progress-bar" data-busy-label="Installing…">
             <?php echo $fu->csrfField(); ?>
             <input type="hidden" name="action" value="install" />
+            <?php if (!$summary['downloadedChecksumVerified']) { ?>
+                <p class="error">
+                    <input type="checkbox" id="accept_unverified" name="accept_unverified" value="1" required />
+                    <label for="accept_unverified" class="checkbox">This release published no checksum, so the download could not be verified. I understand the risk and want to install it anyway.</label>
+                </p>
+            <?php } ?>
             <input type="submit" class="update" value="Install now" />
         </form>
         <p style="margin-top:0.5rem;"><a href="update.php">Cancel</a></p>

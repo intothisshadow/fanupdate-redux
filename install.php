@@ -413,13 +413,16 @@ if (!$fu->noErr()) {
         if (empty($clean_creds['admin_username'])) {
             $fu->addErr('Please enter an admin username.');
         }
-        if (empty($clean_creds['admin_password'])) {
+        // Passwords are used exactly as typed, matching Account and the reset page.
+        $admin_password         = (string) ($_POST['admin_password'] ?? '');
+        $admin_password_confirm = (string) ($_POST['admin_password_confirm'] ?? '');
+        if ($admin_password === '') {
             $fu->addErr('Please enter an admin password.');
-        } elseif ($clean_creds['admin_password'] !== $clean_creds['admin_password_confirm']) {
+        } elseif ($admin_password !== $admin_password_confirm) {
             $fu->addErr('Passwords do not match. Please re-enter.');
         }
         $clean['admin_username'] = $clean_creds['admin_username'] ?? '';
-        $clean['admin_password'] = $clean_creds['admin_password'] ?? '';
+        $clean['admin_password'] = $admin_password;
         if (!$fu->noErr()) {
             $fu->reportErrors();
             $fu->getFooter();
@@ -931,9 +934,12 @@ if (!$fu->noErr()) {
 
     // ── write admin credentials (bcrypt-hashed options rows) ─────────────────
 
-    if (!empty($clean['admin_username']) && !empty($clean['admin_password'])) {
+    // $clean was overwritten by clean_input() above, so read the password from the request as typed.
+    $install_password = (string) ($_POST['admin_password'] ?? '');
 
-        $bcrypt = password_hash($clean['admin_password'], PASSWORD_BCRYPT);
+    if (!empty($clean['admin_username']) && $install_password !== '') {
+
+        $bcrypt = password_hash($install_password, PASSWORD_BCRYPT);
 
         $credentialQuery = 'INSERT INTO ' . $fu->getOpt('options_table') . ' SET optkey = ?, optvalue = ?, optdesc = ?';
 

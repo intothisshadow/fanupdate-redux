@@ -418,6 +418,22 @@ class FanUpdate
         $this->issueAuthCookies($username, $remember);
     }
 
+    /**
+     * Checks the password as typed. Hashes made by older installs came from the
+     * clean_input() version (tags and backslashes stripped, trimmed), so that
+     * form is accepted too; it is tried only when it differs from what was typed.
+     */
+    private function verifyLoginPassword(string $password, string $storedHash): bool
+    {
+        if (password_verify($password, $storedHash)) {
+            return true;
+        }
+
+        $legacy = clean_input($password);
+
+        return $legacy !== $password && password_verify((string) $legacy, $storedHash);
+    }
+
     /** Invalidates every issued login token by rotating the server-side key. */
     private function revokeAuthTokens(): void
     {
@@ -750,14 +766,11 @@ class FanUpdate
             } else {
 
                 $username = clean_input($_POST['username'] ?? '');
-                $password = clean_input($_POST['password'] ?? '');
+                $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
 
                 $usernameOk = ($username === (string) $this->getOpt('admin_username', true));
-                $passwordOk = false;
-
-                if ($usernameOk) {
-                    $passwordOk = password_verify($password, $storedHash);
-                }
+                // Always verify, so a wrong username takes as long as a wrong password.
+                $passwordOk = $this->verifyLoginPassword($password, $storedHash);
 
                 if ($usernameOk && $passwordOk) {
                     // ── success ───────────────────────────────────────────────

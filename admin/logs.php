@@ -196,7 +196,7 @@ if ($tab === 'activity') { ?>
     PHP warnings, errors and uncaught exceptions recorded by FanUpdate, newest first, in
     your timezone (<?php echo $e($siteTimezone); ?>)
     (showing up to <?php echo FU_ERRORS_SHOWN; ?>; <?php echo (int) $errorLogService->count(); ?> stored).
-    The file rotates automatically at 512&nbsp;KB.
+    The file rotates automatically at 512&nbsp;KB, and an error that repeats straight after itself is shown once with a repeat count.
 </p>
 
     <?php if ($errorRows === []) { ?>
@@ -220,7 +220,7 @@ if ($tab === 'activity') { ?>
                     <tr class="<?php echo $class; ?>">
                         <td><?php echo $e(fu_format_utc_in_timezone($row['time'], $siteTimezone)); ?></td>
                         <td><?php echo $e($row['level']); ?></td>
-                        <td><?php echo $e($row['message']); ?></td>
+                        <td><?php echo $e($row['message']); ?><?php echo $row['count'] > 1 ? ' <span class="hint small">(repeated ' . $row['count'] . ' times; time is the latest)</span>' : ''; ?></td>
                         <td><?php echo $e($row['file']); ?><?php echo $row['line'] > 0 ? ':' . $row['line'] : ''; ?></td>
                     </tr>
                 <?php } ?>

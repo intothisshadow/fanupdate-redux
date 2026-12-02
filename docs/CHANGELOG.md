@@ -21,6 +21,7 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- **One repeating error could fill the Errors log (FP-73)** — an error that happened again straight after itself was written as a new line each time, so a single problem hit by many visitors could push every other entry out of the log, which keeps about 512 KB. Identical errors that follow each other are now kept as one entry, shown in **Admin → Logs → Errors** as "repeated N times" with the time of the latest one. Errors that differ, or that are interrupted by another error, are still listed separately.
 - **Searching for symbols showed database errors, and `?q[]=` crashed the page (FP-72)** — a public search made up of symbols, such as `+` or `a +`, showed the raw database error, including the query, to the visitor and wrote it to the Errors log. A search written as `?q[]=x` ended in a server error (HTTP 500). Searches on `show-blog.php` and `show-cat.php`, and the entry search in **Admin → Entries**, now keep only letters, numbers, underscores and apostrophes, so a search with nothing searchable in it simply shows "No entries found". The search operators (`+word`, `-word`, `"a phrase"`, `word*`) no longer work.
 - **The "Ajax comments" option did nothing (FP-63)** — turning **Ajax comments** off under **Admin → Options** still loaded the script that submits comments without reloading the page. With the option off, the comment form now submits as a normal page request and returns the visitor to the entry. A missing option still counts as on.
 

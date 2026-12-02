@@ -15,6 +15,10 @@ declare(strict_types=1);
  * rotates at a fixed size, so it cannot grow without bound, and every method
  * fails quietly: a logging problem must never break the request being logged.
  *
+ * An error identical to the one logged just before it is merged into that
+ * entry (its "count" goes up and its time moves to the latest occurrence), so
+ * one repeating error cannot push every other entry out of the file.
+ *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
@@ -26,6 +30,8 @@ class ErrorLogService
     private const FILE_NAME         = 'error.log';
     private const MAX_BYTES         = 524288;
     private const MAX_MESSAGE_CHARS = 1000;
+    /** Longest possible entry is well under this, so the last one is always inside the tail read. */
+    private const TAIL_BYTES        = 32768;
 
     public function __construct(
         private readonly string $logDirectory,
@@ -39,24 +45,96 @@ class ErrorLogService
             return;
         }
 
-        $entry = json_encode([
+        $entry = [
             'time'    => gmdate('Y-m-d H:i:s'),
             'level'   => $this->sanitize($level, 20),
             'message' => $this->sanitize($this->scrubPaths($message), self::MAX_MESSAGE_CHARS),
             'file'    => $this->sanitize($this->relativePath($file), 200),
             'line'    => max(0, $line),
-        ]);
+        ];
 
-        if ($entry === false) {
+        $this->rotateIfNeeded();
+
+        $handle = fopen($this->path(), 'c+');
+
+        if ($handle === false) {
             return;
         }
 
-        $this->rotateIfNeeded();
-        file_put_contents($this->path(), $entry . "\n", FILE_APPEND | LOCK_EX);
+        try {
+            if (!flock($handle, LOCK_EX)) {
+                return;
+            }
+
+            $this->writeEntry($handle, $entry);
+            flock($handle, LOCK_UN);
+        } finally {
+            fclose($handle);
+        }
     }
 
     /**
-     * @return list<array{time: string, level: string, message: string, file: string, line: int}> newest first
+     * Appends the entry, or replaces the last line when it is the same error.
+     *
+     * @param resource             $handle Locked, open for reading and writing.
+     * @param array<string, mixed> $entry
+     */
+    private function writeEntry($handle, array $entry): void
+    {
+        $size       = (int) (fstat($handle)['size'] ?? 0);
+        $lastStart  = $size;
+        $lastLine   = null;
+
+        if ($size > 0) {
+            $offset = max(0, $size - self::TAIL_BYTES);
+            fseek($handle, $offset);
+            $tail = (string) stream_get_contents($handle);
+            $body = rtrim($tail, "\n");
+            $cut  = strrpos($body, "\n");
+
+            if ($cut !== false) {
+                $lastStart = $offset + $cut + 1;
+                $lastLine  = substr($body, $cut + 1);
+            } elseif ($offset === 0) {
+                $lastStart = 0;
+                $lastLine  = $body;
+            }
+        }
+
+        $previous = $lastLine !== null ? json_decode($lastLine, true) : null;
+
+        if (is_array($previous) && $this->isSameError($previous, $entry)) {
+            $entry['count'] = max(1, (int) ($previous['count'] ?? 1)) + 1;
+            ftruncate($handle, $lastStart);
+            fseek($handle, $lastStart);
+        } else {
+            fseek($handle, 0, SEEK_END);
+        }
+
+        $encoded = json_encode($entry);
+
+        if ($encoded !== false) {
+            fwrite($handle, $encoded . "\n");
+        }
+    }
+
+    /**
+     * @param array<mixed, mixed>  $previous
+     * @param array<string, mixed> $entry
+     */
+    private function isSameError(array $previous, array $entry): bool
+    {
+        foreach (['level', 'message', 'file', 'line'] as $key) {
+            if (($previous[$key] ?? null) !== $entry[$key]) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @return list<array{time: string, level: string, message: string, file: string, line: int, count: int}> newest first
      */
     public function recent(int $limit = 50): array
     {
@@ -76,6 +154,7 @@ class ErrorLogService
                 'message' => (string) ($decoded['message'] ?? ''),
                 'file'    => (string) ($decoded['file'] ?? ''),
                 'line'    => (int) ($decoded['line'] ?? 0),
+                'count'   => max(1, (int) ($decoded['count'] ?? 1)),
             ];
 
             if (count($rows) >= $limit) {

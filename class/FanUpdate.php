@@ -53,6 +53,11 @@ class FanUpdate
     public array $smiley_imgs = [];
     public array $observers   = [];
 
+    // ── login tokens ────────────────────────────────────────────────────────
+    private const AUTH_KEY_OPTION    = '_auth_key';
+    private const SESSION_TOKEN_TTL  = 60 * 60 * 12;
+    private const REMEMBER_TOKEN_TTL = 60 * 60 * 24 * 30;
+
     // ── CSRF protection ─────────────────────────────────────────────────────
     private const CSRF_SESSION_KEY = 'fu_csrf_token';
     public const  CSRF_FIELD_NAME  = 'csrf_token';
@@ -402,19 +407,66 @@ class FanUpdate
     /** Re-issues the auth token after a username/password change so the admin stays logged in. */
     public function reissueToken(string $username): void
     {
-        $storedHash = (string) $this->getOpt('admin_password', true);
-        if ($storedHash === '') {
+        if ((string) $this->getOpt('admin_password', true) === '') {
             return;
         }
 
-        $token  = hash_hmac('sha256', $username, $storedHash);
-        // Keep a session-length cookie as-is; otherwise persist 30 days.
-        $expire = (isset($_COOKIE['fu_username']) && $_COOKIE['fu_username'] !== '')
-            ? 0
-            : time() + 60 * 60 * 24 * 30;
+        // Keep a "Remember?" login remembered; otherwise issue a session login.
+        $remember = $this->tokenExpiry((string) ($_COOKIE['fu_token'] ?? '')) - time() > self::SESSION_TOKEN_TTL;
 
-        $this->setAuthCookie('fu_username', $username, $expire);
-        $this->setAuthCookie('fu_token', $token, $expire);
+        $this->revokeAuthTokens();
+        $this->issueAuthCookies($username, $remember);
+    }
+
+    /** Invalidates every issued login token by rotating the server-side key. */
+    private function revokeAuthTokens(): void
+    {
+        $key = bin2hex(random_bytes(32));
+
+        $this->db->Execute(
+            'INSERT INTO ' . $this->getOpt('options_table') . ' (optkey, optvalue, optdesc) VALUES (?, ?, ?)
+                ON DUPLICATE KEY UPDATE optvalue = VALUES(optvalue)',
+            'Could not execute query.',
+            [self::AUTH_KEY_OPTION, $key, 'Private key that signs login cookies; changing it logs everyone out.']
+        );
+        $this->addOpt(self::AUTH_KEY_OPTION, $key);
+    }
+
+    private function issueAuthCookies(string $username, bool $remember): void
+    {
+        if ((string) $this->getOpt(self::AUTH_KEY_OPTION, true) === '') {
+            $this->revokeAuthTokens();
+        }
+
+        $ttl    = $remember ? self::REMEMBER_TOKEN_TTL : self::SESSION_TOKEN_TTL;
+        $expiry = time() + $ttl;
+
+        $this->setAuthCookie('fu_username', $username, $remember ? $expiry : 0);
+        $this->setAuthCookie('fu_token', $this->signToken($username, $expiry), $remember ? $expiry : 0);
+    }
+
+    /** Token format: "{expiry}.{hmac}"; the HMAC is keyed with the password hash plus the server-side key. */
+    private function signToken(string $username, int $expiry): string
+    {
+        $secret = (string) $this->getOpt('admin_password', true) . (string) $this->getOpt(self::AUTH_KEY_OPTION, true);
+
+        return $expiry . '.' . hash_hmac('sha256', $username . '|' . $expiry, $secret);
+    }
+
+    private function tokenExpiry(string $token): int
+    {
+        return ctype_digit(strstr($token, '.', true) ?: '') ? (int) strstr($token, '.', true) : 0;
+    }
+
+    private function isValidAuthToken(string $username, string $token): bool
+    {
+        $expiry = $this->tokenExpiry($token);
+
+        return (string) $this->getOpt('admin_password', true) !== ''
+            && (string) $this->getOpt(self::AUTH_KEY_OPTION, true) !== ''
+            && $expiry > time()
+            && $username === (string) $this->getOpt('admin_username', true)
+            && hash_equals($this->signToken($username, $expiry), $token);
     }
 
     // ── page rendering ──────────────────────────────────────────────────────
@@ -597,18 +649,10 @@ class FanUpdate
             return false;
         }
 
-        $cookieUser  = clean_input($_COOKIE['fu_username']);
-        $cookieToken = clean_input($_COOKIE['fu_token']);
-        $storedHash  = (string) $this->getOpt('admin_password', true);
-
-        if ($storedHash === '') {
-            return false;
-        }
-
-        $expectedToken = hash_hmac('sha256', $cookieUser, $storedHash);
-
-        return $cookieUser === (string) $this->getOpt('admin_username', true)
-            && hash_equals($expectedToken, $cookieToken);
+        return $this->isValidAuthToken(
+            clean_input($_COOKIE['fu_username']),
+            clean_input($_COOKIE['fu_token'])
+        );
     }
 
     // ── maintenance mode ────────────────────────────────────────────
@@ -667,6 +711,8 @@ class FanUpdate
         if (isset($_GET['action']) && $_GET['action'] === 'logout') {
             if ($this->isLoggedIn()) {
                 $this->logEvent(LogService::LOGOUT, 'Logged out.');
+                // Expire the token on the server too, not just in this browser.
+                $this->revokeAuthTokens();
             }
             $this->setAuthCookie('fu_username', '', time() - 36000);
             $this->setAuthCookie('fu_token', '', time() - 36000);
@@ -681,15 +727,7 @@ class FanUpdate
 
         // ── cookie check ─────────────────────────────────────────────────────
         if (isset($_COOKIE['fu_username'], $_COOKIE['fu_token'])) {
-            $cookieUser  = clean_input($_COOKIE['fu_username']);
-            $cookieToken = clean_input($_COOKIE['fu_token']);
-
-            $expectedToken = hash_hmac('sha256', $cookieUser, $storedHash);
-
-            if (
-                $cookieUser === (string) $this->getOpt('admin_username', true)
-                && hash_equals($expectedToken, $cookieToken)
-            ) {
+            if ($this->isLoggedIn()) {
                 $showform = false;
             } else {
                 $this->addErr('Session expired or invalid. Please log in again.');
@@ -726,13 +764,7 @@ class FanUpdate
                     $rateLimiter->recordSuccess();
                     $this->logEvent(LogService::LOGIN_SUCCESS, 'Admin login succeeded.', $username);
 
-                    $remember = !empty($_POST['remember_me']);
-                    $expire   = $remember ? time() + 60 * 60 * 24 * 30 : 0;
-
-                    $token = hash_hmac('sha256', $username, $storedHash);
-
-                    $this->setAuthCookie('fu_username', $username, $expire);
-                    $this->setAuthCookie('fu_token', $token, $expire);
+                    $this->issueAuthCookies($username, !empty($_POST['remember_me']));
 
                     $showform = false;
                 } else {

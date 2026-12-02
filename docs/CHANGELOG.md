@@ -7,6 +7,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Security
+
+- **Comment feed published commenters' email addresses (FP-65)** — every item in `rss-comments.php` carried the commenter's email address in its public `<author>` element. The feed now publishes only the commenter's name (as `dc:creator`). Both comment feeds also skip comments on hidden or future-dated entries, and `?id=` for a hidden or unknown entry now returns a 404 instead of a feed that names the entry.
+
 ### Changed
 
 - **Quieter update message** — after an update, the success message no longer reports that `install.php` was deleted. If it could not be deleted, the security notice on **Admin → Updates** still tells you to remove it.

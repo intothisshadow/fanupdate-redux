@@ -20,6 +20,8 @@ require_once(__DIR__ . '/version.php');
 require_once(__DIR__ . '/class/LoginRateLimiter.php');
 require_once(__DIR__ . '/class/CommentRateLimiter.php');
 require_once(__DIR__ . '/class/SqlConnection.php');
+require_once(__DIR__ . '/class/PaginatedResult.php');
+require_once(__DIR__ . '/class/PaginationRenderer.php');
 require_once(__DIR__ . '/class/Service/CollectiveScriptNormalizer.php');
 require_once(__DIR__ . '/class/Service/CollectiveColumns.php');
 require_once(__DIR__ . '/class/FanUpdate.php');
@@ -412,6 +414,37 @@ function fu_local_path(string $path): string
     $path = (string) preg_replace('/[\x00-\x1F\x7F]+/', '', $path);
 
     return (string) preg_replace('!^ *[/\\\\][ /\\\\]*!', '/', $path);
+}
+
+/** The 1-based page requested via ?p=; anything non-numeric or below 1 counts as page 1. */
+function fu_request_page(): int
+{
+    $page = $_GET['p'] ?? 1;
+
+    return is_scalar($page) ? max(1, (int) $page) : 1;
+}
+
+/** Whether the request asked for the whole listing on one page (?nopage). */
+function fu_request_show_all(): bool
+{
+    return isset($_GET['nopage']);
+}
+
+/** Page links for $result, built from the current request. */
+function fu_pagination_links(
+    PaginatedResult $result,
+    bool $doNums = true,
+    string $nextName = 'Next',
+    string $prevName = 'Previous'
+): string {
+    return (new PaginationRenderer())->render(
+        $result,
+        (string) ($_SERVER['REQUEST_URI'] ?? ''),
+        $_GET,
+        $doNums,
+        $nextName,
+        $prevName
+    );
 }
 
 /** "host" or "host:port" of an http(s) URL; null if it has another form or carries credentials. */

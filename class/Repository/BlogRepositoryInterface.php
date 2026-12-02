@@ -78,15 +78,14 @@ interface BlogRepositoryInterface
      */
     public function findTitlesByIds(array $entryIds): array;
 
-    /**
-     * Run a filtered, paginated entry listing on the underlying
-     * SqlConnection. Results are read afterwards via the connection's
-     * existing ReadRecordPaginate()/PrintPaginate()/total_results cursor —
-     * the same pagination pattern used throughout the rest of the codebase —
-     * rather than being returned directly, so callers don't have to change
-     * how they iterate paginated results.
-     */
-    public function search(int $filterCatId, string $filterSearch, int $perPage): void;
+    /** One page of the filtered entry listing (with per-entry comment counts). */
+    public function search(
+        int $filterCatId,
+        string $filterSearch,
+        int $perPage,
+        int $page = 1,
+        bool $showAll = false
+    ): PaginatedResult;
 
     /**
      * Transaction control, delegated to the underlying SqlConnection. See

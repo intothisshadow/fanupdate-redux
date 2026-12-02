@@ -459,9 +459,15 @@ if ($showform) {
         <?php echo $fu->csrfField(); ?>
 
         <?php
-        $blogService->search($filter_cat, $filter_search, (int) $fu->getOpt('num_per_page') ?: 20);
+        $entries = $blogService->search(
+            $filter_cat,
+            $filter_search,
+            (int) $fu->getOpt('num_per_page') ?: 20,
+            fu_request_page(),
+            fu_request_show_all()
+        );
 
-        if ($fu->db->total_results > 0) { ?>
+        if (!$entries->isEmpty()) { ?>
 
             <div style="display:flex; justify-content:flex-end; margin-bottom:0.75rem;">
                 <button type="submit" name="action" value="bulk-delete" class="delete" data-skip-confirm="1"
@@ -483,7 +489,7 @@ if ($showform) {
                 <tbody>
                     <?php
                     $class = 'odd';
-                    while ($row = $fu->db->ReadRecordPaginate()) {
+                    foreach ($entries->rows as $row) {
                         $post  = new FanUpdate_Post($row, $fu, $fu->getOpt('blog_page'));
                         $post->getCatFromDb();
                         $class = ($class === 'even') ? 'odd' : 'even';
@@ -518,7 +524,7 @@ if ($showform) {
                 </tbody>
             </table>
 
-            <p class="paginate"><?php $fu->db->PrintPaginate(); ?></p>
+            <p class="paginate"><?php echo fu_pagination_links($entries); ?></p>
 
         <?php } else {
             echo '<p>No entries found.</p>';

@@ -27,7 +27,12 @@ All notable changes to this project are documented here.
 
 ### Changed
 
+- **Typed pagination (FP-47)** — entry, comment and Media listings now get their rows and page numbers from one `SqlConnection::paginate()` call that returns a `PaginatedResult`, instead of storing them on the shared database connection. Listings look and behave the same, with one difference: a page number past the end (for example `?p=999`) now shows the last page instead of an empty page.
 - **Quieter update message** — after an update, the success message no longer reports that `install.php` was deleted. If it could not be deleted, the security notice on **Admin → Updates** still tells you to remove it.
+
+### Breaking changes
+
+- **`ExecutePaginate()`, `ReadRecordPaginate()` and `PrintPaginate()` were removed from `SqlConnection`**, together with its `page`, `max_results`, `total_results` and `cur_row` properties. This affects only custom pages or scripts that call them directly. Replace them with `paginate()` and `fu_pagination_links()`; see `docs/DATABASE.md` ("Paginated queries"). The `search()` and `listPage()` methods of the blog, comment and media repositories and services now return a `PaginatedResult` instead of `void`.
 
 ---
 

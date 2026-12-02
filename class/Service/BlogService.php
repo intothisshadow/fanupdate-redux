@@ -137,12 +137,14 @@ class BlogService
         return $this->entries->findTitlesByIds($entryIds);
     }
 
-    /**
-     * Runs a filtered, paginated listing; read results from the shared
-     * SqlConnection's ReadRecordPaginate()/PrintPaginate() cursor.
-     */
-    public function search(int $filterCatId, string $filterSearch, int $perPage): void
-    {
-        $this->entries->search($filterCatId, $filterSearch, $perPage);
+    /** One page of the filtered entry listing. */
+    public function search(
+        int $filterCatId,
+        string $filterSearch,
+        int $perPage,
+        int $page = 1,
+        bool $showAll = false
+    ): PaginatedResult {
+        return $this->entries->search($filterCatId, $filterSearch, $perPage, $page, $showAll);
     }
 }

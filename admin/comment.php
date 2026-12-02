@@ -348,9 +348,15 @@ if ($showform) {
 
 // ── Comment list ──────────────────────────────────────────────────────────
 
-$commentService->search($show, $search, (int) $fu->getOpt('num_per_page') ?: 20);
+$comments = $commentService->search(
+    $show,
+    $search,
+    (int) $fu->getOpt('num_per_page') ?: 20,
+    fu_request_page(),
+    fu_request_show_all()
+);
 
-if ($fu->db->NumRows() > 0) { ?>
+if (!$comments->isEmpty()) { ?>
 
 <table aria-label="Comments list">
     <thead>
@@ -367,7 +373,7 @@ if ($fu->db->NumRows() > 0) { ?>
     <tbody>
         <?php
         $class = 'odd';
-        while ($row = $fu->db->ReadRecordPaginate()) {
+        foreach ($comments->rows as $row) {
             $cmt_item = new FanUpdate_Comment($row, $fu, $fu->getOpt('blog_page'));
             $class    = ($class === 'even') ? 'odd' : 'even';
 
@@ -394,7 +400,7 @@ if ($fu->db->NumRows() > 0) { ?>
     </tbody>
 </table>
 
-<p class="paginate"><?php $fu->db->PrintPaginate(); ?></p>
+<p class="paginate"><?php echo fu_pagination_links($comments); ?></p>
 
 <?php } else {
     echo '<p>No comments found.</p>';

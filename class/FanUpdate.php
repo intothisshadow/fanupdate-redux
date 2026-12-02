@@ -891,10 +891,10 @@ class FanUpdate
 
     public function printBlog(string $query, int $main_limit = 5, bool $single_page = false, array $params = []): void
     {
-        $this->db->ExecutePaginate($query, $main_limit, $params);
+        $entries = $this->db->paginate($query, $main_limit, fu_request_page(), $params, fu_request_show_all());
 
-        if ($this->db->NumRows() > 0) {
-            while ($row = $this->db->ReadRecordPaginate()) {
+        if (!$entries->isEmpty()) {
+            foreach ($entries->rows as $row) {
                 $post = new FanUpdate_Post($row, $this);
                 $post->getCatFromDb();
 
@@ -1076,7 +1076,7 @@ class FanUpdate
             }
 
             if (!$single_page) {
-                $this->db->PrintPaginate();
+                echo fu_pagination_links($entries);
             }
         } else {
             echo '<p>No entries found.</p>' . "\n";

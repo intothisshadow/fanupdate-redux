@@ -88,8 +88,13 @@ class CommentRepository implements CommentRepositoryInterface
         );
     }
 
-    public function search(string $show, string $searchTerm, int $perPage): void
-    {
+    public function search(
+        string $show,
+        string $searchTerm,
+        int $perPage,
+        int $page = 1,
+        bool $showAll = false
+    ): PaginatedResult {
         $whereParts  = [];
         $whereParams = [];
 
@@ -111,15 +116,16 @@ class CommentRepository implements CommentRepositoryInterface
 
         $where = 'WHERE ' . implode(' AND ', $whereParts);
 
-        $this->db->FreeResult();
-        $this->db->ExecutePaginate(
+        return $this->db->paginate(
             'SELECT c.*, b.title AS entry_title
              FROM ' . $this->commentsTable . ' c
              LEFT JOIN ' . $this->blogTable . ' b ON c.entry_id = b.entry_id
              ' . $where . '
              ORDER BY c.added DESC',
             $perPage,
-            $whereParams
+            $page,
+            $whereParams,
+            $showAll
         );
     }
 }

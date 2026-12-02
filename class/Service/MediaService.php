@@ -55,13 +55,10 @@ class MediaService
         ]);
     }
 
-    /**
-     * Executes the paginated listing query; callers read rows back with
-     * SqlConnection::ReadRecordPaginate() (as with BlogService::search()).
-     */
-    public function listPage(int $perPage): void
+    /** One page of the image listing, newest first. */
+    public function listPage(int $perPage, int $page = 1, bool $showAll = false): PaginatedResult
     {
-        $this->media->listPage($perPage);
+        return $this->media->listPage($perPage, $page, $showAll);
     }
 
     /**

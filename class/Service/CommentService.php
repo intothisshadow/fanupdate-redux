@@ -65,15 +65,17 @@ class CommentService
     }
 
     /**
-     * Run a filtered, paginated comment listing. Results are read
-     * afterwards via the shared SqlConnection's ReadRecordPaginate()/
-     * PrintPaginate() cursor, exactly as before this refactor — only the
-     * query construction moved into the repository.
+     * One page of the filtered comment listing.
      *
      * @param 'pending'|'spam'|'' $show
      */
-    public function search(string $show, string $searchTerm, int $perPage): void
-    {
-        $this->comments->search($show, $searchTerm, $perPage);
+    public function search(
+        string $show,
+        string $searchTerm,
+        int $perPage,
+        int $page = 1,
+        bool $showAll = false
+    ): PaginatedResult {
+        return $this->comments->search($show, $searchTerm, $perPage, $page, $showAll);
     }
 }

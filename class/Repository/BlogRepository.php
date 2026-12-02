@@ -179,8 +179,13 @@ class BlogRepository implements BlogRepositoryInterface
         return $rows;
     }
 
-    public function search(int $filterCatId, string $filterSearch, int $perPage): void
-    {
+    public function search(
+        int $filterCatId,
+        string $filterSearch,
+        int $perPage,
+        int $page = 1,
+        bool $showAll = false
+    ): PaginatedResult {
         // catjoin LEFT JOIN to get cat info, comments LEFT JOIN for counts.
         // Category filter requires an additional JOIN to avoid ambiguous cat_id.
         $query = 'SELECT b.entry_id, b.title, b.is_public, b.comments_on, b.added,
@@ -203,8 +208,7 @@ class BlogRepository implements BlogRepositoryInterface
 
         $query .= ' GROUP BY b.entry_id ORDER BY b.added DESC';
 
-        $this->db->FreeResult();
-        $this->db->ExecutePaginate($query, $perPage, $params);
+        return $this->db->paginate($query, $perPage, $page, $params, $showAll);
     }
 
     public function beginTransaction(): bool

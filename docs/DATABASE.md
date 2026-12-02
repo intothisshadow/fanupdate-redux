@@ -78,23 +78,22 @@ $newId = $fu->db->GetLastSequence();
 
 ## Paginated queries
 
-`ExecutePaginate($sql, $maxResults, $params)` is the pagination-aware
-counterpart to `Execute()`. It computes `total_results` via a `COUNT(*)`
-subquery, applies `LIMIT`, and populates `page`/`cur_row` from `$_GET['p']`.
-Read rows with `ReadRecordPaginate()`, and render page links with
-`PrintPaginate()`. There is no modern-API equivalent yet — this remains
-legacy-only because it manages iteration state (`cur_row`, `max_results`)
-as part of the query itself.
+`paginate($sql, $perPage, $page = 1, $params = [], $showAll = false)` returns an immutable `PaginatedResult` (`class/PaginatedResult.php`) holding `rows`, `page`, `perPage`, `total` and `pageCount`, plus `hasPrevious()`, `hasNext()` and `isEmpty()`. The total comes from a `COUNT(*)` subquery with `ORDER BY` stripped, so `GROUP BY` queries are counted correctly. `$page` is clamped into `1..pageCount`; `$showAll` returns every row as one page. The connection keeps no pagination state and never reads `$_GET`: the page script passes the page in (`fu_request_page()` and `fu_request_show_all()` in `functions.php` read `?p=` and `?nopage` at the edge). Like `Execute()`, a failing query is reported with `trigger_error()` and yields an empty result instead of throwing.
+
+Page links are rendered by `PaginationRenderer`, or from a page script with `fu_pagination_links($result)`.
 
 ```php
-$fu->db->ExecutePaginate(
+$entries = $fu->db->paginate(
     'SELECT * FROM ' . $fu->getOpt('blog_table') . ' WHERE is_public = 1 ORDER BY added DESC',
-    5
+    5,
+    fu_request_page(),
+    [],
+    fu_request_show_all()
 );
-while ($row = $fu->db->ReadRecordPaginate()) {
+foreach ($entries->rows as $row) {
     // ...
 }
-$fu->db->PrintPaginate();
+echo fu_pagination_links($entries);
 ```
 
 ## Transactions

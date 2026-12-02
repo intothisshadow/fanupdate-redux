@@ -39,15 +39,16 @@ interface CommentRepositoryInterface
     public function delete(int $commentId): bool;
 
     /**
-     * Run a filtered, paginated comment listing (joined against the blog
-     * table for each comment's entry title) on the underlying
-     * SqlConnection. Results are read afterwards via the connection's
-     * existing ReadRecordPaginate()/PrintPaginate()/total_results cursor —
-     * the same pagination pattern BlogRepository::search() uses — rather
-     * than being returned directly, so callers don't have to change how
-     * they iterate paginated results.
+     * One page of the filtered comment listing, each row joined against the
+     * blog table for its entry title.
      *
      * @param 'pending'|'spam'|'' $show
      */
-    public function search(string $show, string $searchTerm, int $perPage): void;
+    public function search(
+        string $show,
+        string $searchTerm,
+        int $perPage,
+        int $page = 1,
+        bool $showAll = false
+    ): PaginatedResult;
 }

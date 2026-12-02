@@ -45,12 +45,6 @@ class SqlConnection
 
     private int $_NumQueries = 0;
 
-    // ── pagination state ────────────────────────────────────────────────────
-    public int $max_results   = 15;
-    public int $page          = 1;
-    public int $total_results = 0;
-    public int $cur_row       = 0;
-
     /** @var self */
     private static SqlConnection $instance;
 
@@ -227,34 +221,41 @@ class SqlConnection
     }
 
     /**
-     * Executes a paginated query. The total comes from a COUNT(*) subquery
-     * (ORDER BY stripped), which also handles GROUP BY queries.
+     * Returns one page of $sql. The total comes from a COUNT(*) subquery
+     * (ORDER BY stripped), which also handles GROUP BY queries. $page is
+     * clamped into 1..pageCount; $showAll returns every row as a single page.
+     * Like Execute(), a failing query is reported via trigger_error() and
+     * yields an empty result rather than throwing.
      *
      * @param array<int|string, mixed> $params
      */
-    public function ExecutePaginate(string $Sql, int $max_results = 0, array $params = []): void
-    {
-        if ($max_results > 0) {
-            $this->max_results = $max_results;
-        }
+    public function paginate(
+        string $sql,
+        int $perPage,
+        int $page = 1,
+        array $params = [],
+        bool $showAll = false
+    ): PaginatedResult {
+        $perPage = max(1, $perPage);
 
-        $this->page = isset($_GET['p']) ? max(1, (int) $_GET['p']) : 1;
-
-        $sql_without_order = preg_replace('/\s+ORDER\s+BY\s+.+$/is', '', $Sql);
-        $count_sql = 'SELECT COUNT(*) FROM (' . $sql_without_order . ') AS _fu_count_sub';
-
-        $this->total_results = (int) $this->GetFirstCell($count_sql, $params);
-
-        if (isset($_GET['nopage'])) {
-            $this->max_results = $this->total_results;
-        }
-
-        $this->cur_row = 0;
-        $this->Execute(
-            $Sql . ' LIMIT ' . (($this->page - 1) * $this->max_results) . ', ' . $this->max_results,
-            'Could not execute query.',
+        $sqlWithoutOrder = preg_replace('/\s+ORDER\s+BY\s+.+$/is', '', $sql);
+        $total = (int) $this->GetFirstCell(
+            'SELECT COUNT(*) FROM (' . $sqlWithoutOrder . ') AS _fu_count_sub',
             $params
         );
+
+        if ($showAll) {
+            $perPage = max(1, $total);
+        }
+
+        $pageCount = max(1, (int) ceil($total / $perPage));
+        $page      = min(max(1, $page), $pageCount);
+
+        $rows = $total === 0
+            ? []
+            : $this->GetAll($sql . ' LIMIT ' . (($page - 1) * $perPage) . ', ' . $perPage, $params);
+
+        return new PaginatedResult($rows, $page, $perPage, $total, $pageCount);
     }
 
     // ── result navigation ───────────────────────────────────────────────────
@@ -267,15 +268,6 @@ class SqlConnection
         }
         $row = $res->fetch(\PDO::FETCH_ASSOC);
         return $row === false ? false : $row;
-    }
-
-    public function ReadRecordPaginate(): array|false
-    {
-        if ($this->cur_row >= $this->max_results) {
-            return false;
-        }
-        $this->cur_row++;
-        return $this->ReadRecord();
     }
 
     /**
@@ -483,72 +475,6 @@ class SqlConnection
         if ($last !== false) {
             $stmt = array_pop($this->_Results);
             $stmt->closeCursor();
-        }
-    }
-
-    // ── pagination output ───────────────────────────────────────────────────
-
-    public function PrintPaginate(
-        bool   $doNums   = true,
-        string $nextName = 'Next',
-        string $prevName = 'Previous'
-    ): void {
-        if ($this->total_results <= $this->max_results) {
-            return;
-        }
-
-        $total_pages = (int) ceil($this->total_results / $this->max_results);
-        $clean_uri   = htmlspecialchars(fu_local_path(clean_input($_SERVER['REQUEST_URI'])));
-
-        if ($this->page === 1 && empty($_GET['p'])) {
-            $clean_uri .= empty($_GET) ? '?p=1' : '&amp;p=1';
-        }
-
-        $clean_uri = str_replace('&amp;nopage=1', '', $clean_uri);
-
-        if ($this->page > 1) {
-            $prev = $this->page - 1;
-            $url  = preg_replace('/(\?|&amp;)p=[0-9]+/', '$1p=' . $prev, $clean_uri);
-            echo '<a href="' . $url . '" class="prev">' . $prevName . '</a> ';
-        }
-
-        if ($doNums) {
-            $sep_str = '';
-            if ($this->page > 1) {
-                echo '&middot; ';
-            }
-
-            for ($i = 1; $i <= $total_pages; $i++) {
-                $near_start = $i < 4;
-                $near_end   = $i > ($total_pages - 3);
-                $near_cur   = ($i < $this->page + 3 && $i > $this->page - 3);
-
-                if ($near_start || $near_end || $near_cur) {
-                    echo $sep_str;
-                    $sep_str = '';
-                    if ($this->page === $i) {
-                        echo '<strong class="here">' . $i . '</strong> ';
-                    } else {
-                        $url = preg_replace('/(\?|&amp;)p=[0-9]+/', '$1p=' . $i, $clean_uri);
-                        echo '<a href="' . $url . '">' . $i . '</a> ';
-                    }
-                } else {
-                    $sep_str = ' ... ';
-                }
-            }
-
-            $url = preg_replace('/(\?|&amp;)p=[0-9]+/', '$1nopage=1', $clean_uri);
-            echo '&middot; <a href="' . $url . '">All</a> ';
-
-            if ($this->page < $total_pages) {
-                echo '&middot; ';
-            }
-        }
-
-        if ($this->page < $total_pages) {
-            $next = $this->page + 1;
-            $url  = preg_replace('/(\?|&amp;)p=[0-9]+/', '$1p=' . $next, $clean_uri);
-            echo '<a href="' . $url . '" class="next">' . $nextName . '</a>';
         }
     }
 }

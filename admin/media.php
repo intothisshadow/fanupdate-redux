@@ -80,23 +80,13 @@ $mediaService = new MediaService(
 if (($_GET['action'] ?? '') === 'list') {
     header('Content-Type: application/json; charset=UTF-8');
 
-    $mediaService->listPage($per_page);
-
-    $items = [];
-    while ($row = $fu->db->ReadRecordPaginate()) {
-        $items[] = $mediaService->rowToDto($row);
-    }
-    $fu->db->FreeResult();
-
-    $totalPages = $fu->db->max_results > 0
-        ? (int) ceil($fu->db->total_results / $fu->db->max_results)
-        : 1;
+    $images = $mediaService->listPage($per_page, fu_request_page(), fu_request_show_all());
 
     echo json_encode([
-        'items'      => $items,
-        'page'       => $fu->db->page,
-        'totalPages' => $totalPages,
-        'hasMore'    => $fu->db->page < $totalPages,
+        'items'      => array_map($mediaService->rowToDto(...), $images->rows),
+        'page'       => $images->page,
+        'totalPages' => $images->pageCount,
+        'hasMore'    => $images->hasNext(),
     ], JSON_THROW_ON_ERROR);
     exit;
 }
@@ -228,9 +218,9 @@ if ($confirmBulkDtos !== []) {
     </fieldset>
     <?php
 } else {
-    $mediaService->listPage($per_page);
+    $images = $mediaService->listPage($per_page, fu_request_page(), fu_request_show_all());
 
-    if ($fu->db->total_results > 0) {
+    if (!$images->isEmpty()) {
         ?>
         <form action="media.php" method="post" id="media-select-form">
             <?php echo $fu->csrfField(); ?>
@@ -241,7 +231,7 @@ if ($confirmBulkDtos !== []) {
             </div>
         <div class="media-grid">
             <?php
-            while ($row = $fu->db->ReadRecordPaginate()) {
+            foreach ($images->rows as $row) {
                 $dto = $mediaService->rowToDto($row);
                 ?>
                 <figure class="media-item">
@@ -263,12 +253,11 @@ if ($confirmBulkDtos !== []) {
                 </figure>
                 <?php
             }
-            $fu->db->FreeResult();
             ?>
         </div>
         </form>
 
-        <p class="paginate"><?php $fu->db->PrintPaginate(); ?></p>
+        <p class="paginate"><?php echo fu_pagination_links($images); ?></p>
         <script src="../assets/js/fanupdate-post-admin.js"></script>
         <?php
     } else {

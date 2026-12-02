@@ -36,12 +36,6 @@ interface MediaRepositoryInterface
 
     public function deleteById(int $id): bool;
 
-    /**
-     * Execute a paginated "every image, newest first" query via
-     * SqlConnection::ExecutePaginate() — same pagination convention as
-     * BlogRepository::search() (reads $_GET['p'], populates
-     * SqlConnection::$total_results/PrintPaginate()). Callers read rows
-     * back via SqlConnection::ReadRecordPaginate(), not a return value.
-     */
-    public function listPage(int $perPage): void;
+    /** One page of "every image, newest first". */
+    public function listPage(int $perPage, int $page = 1, bool $showAll = false): PaginatedResult;
 }

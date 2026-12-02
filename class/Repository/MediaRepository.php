@@ -69,12 +69,14 @@ class MediaRepository implements MediaRepositoryInterface
         );
     }
 
-    public function listPage(int $perPage): void
+    public function listPage(int $perPage, int $page = 1, bool $showAll = false): PaginatedResult
     {
-        $this->db->FreeResult();
-        $this->db->ExecutePaginate(
+        return $this->db->paginate(
             'SELECT * FROM ' . $this->mediaTable . ' ORDER BY uploaded_at DESC, media_id DESC',
-            $perPage
+            $perPage,
+            $page,
+            [],
+            $showAll
         );
     }
 }

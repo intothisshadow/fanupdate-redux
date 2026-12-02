@@ -23,6 +23,7 @@ require_once('../class/Update/RollbackResult.php');
 require_once('../class/Update/SystemStatusCheck.php');
 require_once('../class/Update/UpgradeResult.php');
 require_once('../class/Update/UpdateProviderInterface.php');
+require_once('../class/Update/UpdateNotifierInterface.php');
 require_once('../class/Update/GitHubUpdateProvider.php');
 require_once('../class/Repository/UpdateRepositoryInterface.php');
 require_once('../class/Repository/UpdateRepository.php');
@@ -31,6 +32,7 @@ require_once('../class/Service/BackupManager.php');
 require_once('../class/Service/InstallManager.php');
 require_once('../class/Service/RollbackManager.php');
 require_once('../class/Service/SystemStatusChecker.php');
+require_once('../class/Service/UpdateEmailNotifier.php');
 require_once('../class/Service/UpdateManager.php');
 require_once('../class/Parsedown.php');
 require_once('../class/Service/ReleaseNotesRenderer.php');
@@ -112,7 +114,13 @@ $systemStatusChecker = new SystemStatusChecker($install_path, $update_tmp_dir);
 // Shared with admin/header.php's pending-upgrades banner.
 $upgradeRunner = fu_build_upgrade_runner($fu);
 
-$updateManager = new UpdateManager($provider, $updateRepository, FU_VERSION, $downloadManager, $backupManager, $installManager, $rollbackManager);
+$updateNotifier = new UpdateEmailNotifier(
+    (string) $fu->getOpt('admin_email'),
+    (string) $fu->getOpt('collective_name'),
+    rtrim((string) $fu->getOpt('install_url'), '/') . '/update.php'
+);
+
+$updateManager = new UpdateManager($provider, $updateRepository, FU_VERSION, $downloadManager, $backupManager, $installManager, $rollbackManager, notifier: $updateNotifier);
 
 // ── POST handlers ────────────────────────────────────────────────────────
 
@@ -193,6 +201,7 @@ if ($action === 'check') {
 
         $updateManager->setChannel($channel);
         $updateManager->setAutoCheckPreferences($autoCheckOn, $checkFrequency);
+        $updateManager->setEmailNotifyEnabled(!empty($_POST['email_notify_enabled']));
 
         $config = $updateRepository->getConfig();
         if ($clearToken) {
@@ -1061,6 +1070,17 @@ if ($upgradeRunner->hasPendingUpgrades(FU_VERSION)) {
     </div>
 
     <div class="option odd" style="display:flow-root; padding:0.875rem 0; border-bottom:0.5px solid var(--fu-border);">
+        <label class="checkbox" for="email_notify_enabled" style="font-weight:500; color:var(--fu-text);">
+            <input type="checkbox" id="email_notify_enabled" name="email_notify_enabled" value="1" <?php echo $updateManager->isEmailNotifyEnabled() ? 'checked' : ''; ?> />
+            Email me when a new version is available
+        </label>
+        <p class="hint small" style="margin-top:3px;">
+            Sent once per new version to the administrator email address (<?php echo htmlspecialchars((string) $fu->getOpt('admin_email'), ENT_QUOTES, 'UTF-8'); ?>),
+            the first time a check (automatic or manual) finds it. The email carries a link, never release notes.
+        </p>
+    </div>
+
+    <div class="option even" style="display:flow-root; padding:0.875rem 0; border-bottom:0.5px solid var(--fu-border);">
         <label for="github_token" style="font-weight:500; color:var(--fu-text); margin-bottom:3px;">GitHub token (optional)</label>
         <input type="password" id="github_token" name="github_token" value="" placeholder="<?php echo $githubToken !== null ? 'Token is set — leave blank to keep it' : 'Not set'; ?>" autocomplete="off" />
         <p class="hint small" style="margin-top:3px;">

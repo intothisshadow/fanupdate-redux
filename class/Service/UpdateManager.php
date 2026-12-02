@@ -39,6 +39,7 @@ class UpdateManager
         private readonly ?InstallManager $installManager = null,
         private readonly ?RollbackManager $rollbackManager = null,
         private readonly VersionNormalizer $versionNormalizer = new VersionNormalizer(),
+        private readonly ?UpdateNotifierInterface $notifier = null,
     ) {
         $this->installedVersion = $this->versionNormalizer->normalize($installedVersionRaw);
     }
@@ -74,6 +75,22 @@ class UpdateManager
         $config                         = $this->repository->getConfig();
         $config['autoCheckEnabled']     = $enabled;
         $config['checkFrequencyHours']  = max(1, $frequencyHours);
+
+        return $this->repository->saveConfig($config);
+    }
+
+    /** Whether to email the admin when a newer release is found. Opt-in: defaults to false. */
+    public function isEmailNotifyEnabled(): bool
+    {
+        $config = $this->repository->getConfig();
+
+        return (bool) ($config['emailNotifyEnabled'] ?? false);
+    }
+
+    public function setEmailNotifyEnabled(bool $enabled): bool
+    {
+        $config                       = $this->repository->getConfig();
+        $config['emailNotifyEnabled'] = $enabled;
 
         return $this->repository->saveConfig($config);
     }
@@ -165,6 +182,7 @@ class UpdateManager
         $channel   = $this->getChannel();
         $checkedAt = gmdate('c');
         $existing  = $this->repository->getState();
+        $release   = null;
 
         try {
             $release = $this->provider->getLatestRelease($channel);
@@ -220,11 +238,42 @@ class UpdateManager
 
         if (($state['status'] ?? '') === 'ok') {
             $this->logEvent('check', 'ok', 'Checked for updates — latest known version: ' . (string) ($state['latestVersion'] ?? '?') . '.');
+            if ($release !== null) {
+                $this->notifyIfNewRelease($release, $merged);
+            }
         } else {
             $this->logEvent('check', 'error', 'Update check failed: ' . (string) ($state['lastError'] ?? 'unknown error') . '.');
         }
 
         return $this->getStatusSummary();
+    }
+
+    /**
+     * Emails once per newer version. A failed send is not recorded as
+     * notified, so the next check retries.
+     *
+     * @param array<string, mixed> $state The state just persisted.
+     */
+    private function notifyIfNewRelease(ReleaseInfo $release, array $state): void
+    {
+        if (
+            $this->notifier === null
+            || !$this->isEmailNotifyEnabled()
+            || !version_compare($release->version, $this->installedVersion, '>')
+            || ($state['lastNotifiedVersion'] ?? null) === $release->version
+        ) {
+            return;
+        }
+
+        if (!$this->notifier->notifyUpdateAvailable($release, $this->installedVersion)) {
+            $this->logEvent('notify', 'error', 'Could not send the update email for version ' . $release->version . '.');
+
+            return;
+        }
+
+        $state['lastNotifiedVersion'] = $release->version;
+        $this->repository->saveState($state);
+        $this->logEvent('notify', 'ok', 'Emailed the admin that version ' . $release->version . ' is available.');
     }
 
     /**

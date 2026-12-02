@@ -42,12 +42,14 @@ require_once('../functions.php');
 require_once('../version.php');
 require_once('../class/Update/ReleaseInfo.php');
 require_once('../class/Update/UpdateProviderInterface.php');
+require_once('../class/Update/UpdateNotifierInterface.php');
 require_once('../class/Update/GitHubUpdateProvider.php');
 require_once('../class/Repository/UpdateRepositoryInterface.php');
 require_once('../class/Repository/UpdateRepository.php');
 require_once('../class/Repository/CategoryRepositoryInterface.php');
 require_once('../class/Repository/CategoryRepository.php');
 require_once('../class/Service/CategoryService.php');
+require_once('../class/Service/UpdateEmailNotifier.php');
 require_once('../class/Service/UpdateManager.php');
 require_once('../class/Repository/PrivacyRepositoryInterface.php');
 require_once('../class/Repository/PrivacyRepository.php');
@@ -75,7 +77,12 @@ $updateProvider   = new GitHubUpdateProvider(
     FU_UPDATE_PROVIDER_REPO,
     (!empty($updateConfig['githubToken']) && is_string($updateConfig['githubToken'])) ? $updateConfig['githubToken'] : null
 );
-$updateManager  = new UpdateManager($updateProvider, $updateRepository, FU_VERSION);
+$updateNotifier = new UpdateEmailNotifier(
+    (string) $fu->getOpt('admin_email'),
+    (string) $fu->getOpt('collective_name'),
+    rtrim((string) $fu->getOpt('install_url'), '/') . '/update.php'
+);
+$updateManager  = new UpdateManager($updateProvider, $updateRepository, FU_VERSION, notifier: $updateNotifier);
 $updateSummary  = $updateManager->runAutomaticCheckIfDue();
 
 if (isset($_POST['action']) && $_POST['action'] === 'dismiss_update') {

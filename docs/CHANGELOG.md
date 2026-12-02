@@ -15,6 +15,10 @@ All notable changes to this project are documented here.
 - **Login cookie stayed valid after logout (FP-68)** — logging out only cleared the cookie in your browser, so a copy of it kept working until you changed your username or password. Login cookies now expire on the server (12 hours, or 30 days with **Remember?**), and logging out or changing your username or password invalidates every login cookie, on every device. **You will have to log in again once after updating.** FanUpdate keeps the key that signs the cookies in a hidden `_auth_key` option; changing it also logs everyone out.
 - **Comment feed published commenters' email addresses (FP-65)** — every item in `rss-comments.php` carried the commenter's email address in its public `<author>` element. The feed now publishes only the commenter's name (as `dc:creator`). Both comment feeds also skip comments on hidden or future-dated entries, and `?id=` for a hidden or unknown entry now returns a 404 instead of a feed that names the entry.
 
+### Added
+
+- **Email when a new version is available (FP-36)** — **Admin → Updates → Update settings** has a new **Email me when a new version is available** option, off by default. When on, FanUpdate emails the administrator address once per new version, the first time an automatic or manual check finds it. The email contains the version and a link to the release page and to your Updates page, never the release notes. If the email can't be sent, the next check tries again, and the **Log** records both outcomes.
+
 ### Changed
 
 - **Quieter update message** — after an update, the success message no longer reports that `install.php` was deleted. If it could not be deleted, the security notice on **Admin → Updates** still tells you to remove it.

@@ -118,9 +118,14 @@ if (!isset($cat_id) || !is_numeric($cat_id)) {
 
         } elseif (!empty($_GET['q'])) {
 
-            $q = clean_input($_GET['q']);
-            $query .= ' AND MATCH (b.title, b.body) AGAINST (? IN BOOLEAN MODE)';
-            $params[] = $q;
+            $q = fu_fulltext_search_term($_GET['q']);
+
+            if ($q === '') {
+                $query .= ' AND 1 = 0';
+            } else {
+                $query .= ' AND MATCH (b.title, b.body) AGAINST (? IN BOOLEAN MODE)';
+                $params[] = $q;
+            }
 
         }
 

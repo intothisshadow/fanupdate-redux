@@ -205,7 +205,7 @@ if (isset($_POST['action']) && !$fu->verifyCsrfOrFail()) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 $filter_cat    = isset($_GET['cat'])    && is_numeric($_GET['cat']) ? (int) $_GET['cat']         : 0;
-$filter_search = isset($_GET['search']) ? clean_input($_GET['search']) : '';
+$filter_search = fu_fulltext_search_term($_GET['search'] ?? '');
 
 $fu->getHeader('Entries');
 ?>

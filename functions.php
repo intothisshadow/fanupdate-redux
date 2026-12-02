@@ -342,6 +342,22 @@ function clean_walk(mixed &$item, mixed $key, bool $allowtags): void
     $item = clean_input($item, $allowtags);
 }
 
+/**
+ * A search term that is safe for MATCH ... AGAINST (? IN BOOLEAN MODE): words,
+ * numbers, underscores and apostrophes only, so operator characters (+ - ( ) " ...)
+ * from visitors cannot cause an SQL syntax error. Non-string input (?q[]=x) gives ''.
+ */
+function fu_fulltext_search_term(mixed $raw): string
+{
+    if (!is_string($raw)) {
+        return '';
+    }
+
+    $term = (string) preg_replace('/[^\p{L}\p{N}_\' ]+/u', ' ', (string) clean_input($raw));
+
+    return trim((string) preg_replace('/\s+/u', ' ', $term));
+}
+
 function is_email(string $email): bool
 {
     return (bool) preg_match('!^([_a-z0-9-]+)(\.[_a-z0-9-]+)*@([a-z0-9-]+)(\.[a-z0-9-]+)*(\.[a-z]{2,4})$!i', $email);

@@ -104,10 +104,14 @@ GROUP BY j.cat_id';
 
         } elseif (!empty($_GET['q'])) {
 
-            $q = clean_input($_GET['q']);
+            $q = fu_fulltext_search_term($_GET['q']);
 
-            $query .= ' AND MATCH (b.title, b.body) AGAINST (? IN BOOLEAN MODE)';
-            $params[] = $q;
+            if ($q === '') {
+                $query .= ' AND 1 = 0';
+            } else {
+                $query .= ' AND MATCH (b.title, b.body) AGAINST (? IN BOOLEAN MODE)';
+                $params[] = $q;
+            }
 
         } elseif (!empty($_GET['id'])) {
 

@@ -37,7 +37,7 @@ No Composer required. Upload and go.
 - **RSS feeds** — per-blog and per-category feeds, with podcast enclosure support
 - **Fully templated** — entry, comment, comment form, and footer layouts are all editable from the admin panel without touching code
 - **Archive pages** — browse posts by month or by category
-- **Full-text search**
+- **Full-text search** — searches entry titles and text for the words typed; punctuation and search operators are ignored
 - **Collective script integration** — works alongside Enthusiast (Erin's PHP 8 fork), Fanatically, Listing Admin (Redux or Erin's fork) or fully standalone
 - **Keyboard accesskeys** throughout the admin panel
 - **Admin Update Manager** — **Admin → Updates** checks GitHub for newer FanUpdate Redux releases (stable or prerelease channel, with optional automatic checks on a configurable interval) and shows a dismissible Dashboard notice when one is available (and, if you turn on **Email me when a new version is available** in the update settings, emails the administrator address once per new version). From the same page you can download the release, review a confirmation summary, and install it. The page has two tabs: **GitHub** for checking, downloading and installing releases, and **Manual Update**, where an admin can install a release ZIP file they upload directly — useful if the server can't reach GitHub, or to install a build that isn't published as a release — through the same validated backup/install/ automatic-rollback pipeline as a GitHub-fetched release. Backups of your installation are listed on that page too, where you can restore, delete, or download any of them as a ZIP for an off-site copy.

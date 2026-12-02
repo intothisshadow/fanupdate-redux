@@ -489,7 +489,53 @@ class FanUpdate
 
     public function getHeader(?string $pageTitle = null): void
     {
+        $this->sendAdminSecurityHeaders();
         include(__DIR__ . '/../admin/header.php');
+    }
+
+    /**
+     * Headers for admin, install and reset pages (everything rendered through
+     * getHeader()). Public pages embedded in a site owner's own pages never
+     * come through here. Scripts must be same-origin files: the admin has no
+     * inline scripts (see AdminCspCompatibilityTest).
+     *
+     * @return list<string>
+     */
+    public static function adminSecurityHeaders(): array
+    {
+        $csp = [
+            "default-src 'self'",
+            "script-src 'self'",
+            // Inline style="" attributes are used throughout the admin; TinyMCE also injects styles.
+            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+            "font-src 'self' data: https://fonts.gstatic.com",
+            // Entries can show images and media hosted anywhere.
+            "img-src 'self' data: blob: http: https:",
+            "media-src 'self' http: https:",
+            "frame-src 'self' blob: https:",
+            "object-src 'none'",
+            "base-uri 'self'",
+            "form-action 'self'",
+            "frame-ancestors 'self'",
+        ];
+
+        return [
+            'Content-Security-Policy: ' . implode('; ', $csp),
+            'X-Frame-Options: SAMEORIGIN',
+            'X-Content-Type-Options: nosniff',
+            'Referrer-Policy: same-origin',
+        ];
+    }
+
+    private function sendAdminSecurityHeaders(): void
+    {
+        if (headers_sent()) {
+            return;
+        }
+
+        foreach (self::adminSecurityHeaders() as $line) {
+            header($line);
+        }
     }
 
     public function getFooter(bool $showNav = true): void

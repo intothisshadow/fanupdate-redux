@@ -19,6 +19,10 @@ All notable changes to this project are documented here.
 
 - **Email when a new version is available (FP-36)** — **Admin → Updates → Update settings** has a new **Email me when a new version is available** option, off by default. When on, FanUpdate emails the administrator address once per new version, the first time an automatic or manual check finds it. The email contains the version and a link to the release page and to your Updates page, never the release notes. If the email can't be sent, the next check tries again, and the **Log** records both outcomes.
 
+### Fixed
+
+- **The "Ajax comments" option did nothing (FP-63)** — turning **Ajax comments** off under **Admin → Options** still loaded the script that submits comments without reloading the page. With the option off, the comment form now submits as a normal page request and returns the visitor to the entry. A missing option still counts as on.
+
 ### Changed
 
 - **Quieter update message** — after an update, the success message no longer reports that `install.php` was deleted. If it could not be deleted, the security notice on **Admin → Updates** still tells you to remove it.

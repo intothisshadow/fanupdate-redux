@@ -330,6 +330,14 @@ class FanUpdate
         $this->_cfg[$key] = $value;
     }
 
+    /** Whether the comment form submits via AJAX. A missing option counts as on. */
+    public function usesAjaxComments(): bool
+    {
+        $opt = $this->getOpt('ajax_comments', true);
+
+        return $opt === false || !in_array(strtolower(trim((string) $opt)), ['n', 'no', '0'], true);
+    }
+
     public function getOpt(string $opt_name, bool $returnLiteral = false): mixed
     {
         if (!isset($this->_cfg[$opt_name])) {
@@ -1054,7 +1062,9 @@ class FanUpdate
                             'UTF-8'
                         );
                         echo '<script src="' . $this->assetUrl($js_url . '/fanupdate.js', 'assets/js/fanupdate.js') . '"></script>' . "\n";
-                        echo '<script src="' . $this->assetUrl($js_url . '/fanupdate-comment-submit.js', 'assets/js/fanupdate-comment-submit.js') . '"></script>' . "\n";
+                        if ($this->usesAjaxComments()) {
+                            echo '<script src="' . $this->assetUrl($js_url . '/fanupdate-comment-submit.js', 'assets/js/fanupdate-comment-submit.js') . '"></script>' . "\n";
+                        }
 
                     } else {
                         echo '<p class="comments-closed">Comments are currently closed.</p>' . "\n";

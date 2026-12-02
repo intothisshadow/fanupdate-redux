@@ -34,6 +34,9 @@ if (!is_file(__DIR__ . '/blog-config.php')) {
     exit;
 }
 
+// The installer shows real database errors (wrong credentials, missing privileges) so they can be fixed.
+const FU_SHOW_ERROR_DETAILS = true;
+
 require_once('blog-config.php');
 require_once('functions.php');
 // SchemaMigrator needs CategoryRepository::STANDALONE_ID_OFFSET.

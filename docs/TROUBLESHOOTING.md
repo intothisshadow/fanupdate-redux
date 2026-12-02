@@ -114,6 +114,10 @@ This warning appeared on the install form in pre-1.1.1 builds because
 didn't exist yet. Fixed in Redux 1.1.1 — `addOptFromDb()` now passes
 `null` as the error message so missing tables fail silently during install.
 
+### A page says "A database error occurred" or "The database is unavailable"
+
+Visitors only see these two generic messages when a database query or the database connection fails; the server's own message and the SQL are no longer printed on the page. The details are in **Admin → Logs → Errors**. If you cannot open the admin, check `data/logs/` on the server, or check your `dbhost`, `dbuser`, `dbpass` and `dbname` in `blog-config.php`. `install.php` still shows the real database message, so a wrong password or missing privilege is visible while installing.
+
 ### I can't log in after installing — no credentials were set
 
 The admin username and password live in the database (plain `options` table

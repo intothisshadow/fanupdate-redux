@@ -263,6 +263,18 @@ function fu_php_error_level(int $errno): string
     };
 }
 
+/** Whether an error was raised by SqlConnection (query and connection failures). */
+function fu_is_database_error(string $errfile): bool
+{
+    return str_ends_with(str_replace('\\', '/', $errfile), '/class/SqlConnection.php');
+}
+
+/** True where the person reading the page needs the real error text, such as the installer. */
+function fu_show_error_details(): bool
+{
+    return defined('FU_SHOW_ERROR_DETAILS') && FU_SHOW_ERROR_DETAILS === true;
+}
+
 function myErrorHandler(int $errno, string $errstr, string $errfile, int $errline): bool
 {
     // PHP 8+ makes @ narrow error_reporting() to fatal-class errors rather
@@ -277,7 +289,15 @@ function myErrorHandler(int $errno, string $errstr, string $errfile, int $errlin
         fu_log_php_error(fu_php_error_level($errno), $errstr, $errfile, $errline);
     }
 
-    // Messages can quote request or database text. Quotes stay literal for the checks below.
+    // Database messages quote the server's text and the SQL; the log keeps them, visitors don't see them.
+    $genericDatabaseMessage = fu_is_database_error($errfile) && !fu_show_error_details();
+    if ($genericDatabaseMessage) {
+        $errstr = $errno === E_USER_ERROR
+            ? 'The database is unavailable. Please try again later.'
+            : 'A database error occurred. Please try again later.';
+    }
+
+    // Messages can quote request or database text.
     $errstr = htmlspecialchars($errstr, ENT_NOQUOTES, 'UTF-8');
 
     switch ($errno) {
@@ -288,8 +308,16 @@ function myErrorHandler(int $errno, string $errstr, string $errfile, int $errlin
         case E_WARNING:
         case E_USER_WARNING:
             // Must not render above the page header on a fresh install.
-            if (str_contains($errstr, "doesn't exist") || str_contains($errstr, "does not exist")) {
+            if ($expectedMissingTable) {
                 return true;
+            }
+            // One generic notice per request, however many queries fail.
+            static $genericShown = false;
+            if ($genericDatabaseMessage) {
+                if ($genericShown) {
+                    return true;
+                }
+                $genericShown = true;
             }
             echo '<p class="error"><strong>WARNING:</strong> ' . $errstr . '</p>' . "\n";
             break;

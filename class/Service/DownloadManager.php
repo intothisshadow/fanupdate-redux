@@ -31,6 +31,8 @@ declare(strict_types=1);
  * any later version.
  ******************************************************************************/
 
+require_once __DIR__ . '/../HttpStream.php';
+
 class DownloadManager
 {
     private const MAX_REDIRECTS   = 5;
@@ -269,7 +271,6 @@ class DownloadManager
             $status   = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
             $location = curl_getinfo($ch, CURLINFO_REDIRECT_URL) ?: null;
             $error    = curl_error($ch);
-            curl_close($ch);
             fclose($fh);
 
             if ($ok === false) {
@@ -277,7 +278,7 @@ class DownloadManager
             }
 
             if (in_array($status, [301, 302, 303, 307, 308], true)) {
-                if (!is_string($location) || $location === '') {
+                if (!is_string($location)) {
                     throw new \RuntimeException('Redirect response with no Location header.');
                 }
                 $url = $location;
@@ -321,23 +322,14 @@ class DownloadManager
                 throw new \RuntimeException('Could not connect to download the release archive.');
             }
 
-            $status = 0;
-            foreach ($http_response_header ?? [] as $header) {
-                if (preg_match('#^HTTP/\S+\s+(\d{3})#', $header, $m)) {
-                    $status = (int) $m[1];
-                }
-            }
+            $headers = HttpStream::headers($in);
+            $status  = HttpStream::status($headers);
 
             if (in_array($status, [301, 302, 303, 307, 308], true)) {
-                $location = null;
-                foreach ($http_response_header ?? [] as $header) {
-                    if (preg_match('#^Location:\s*(.+)$#i', $header, $m)) {
-                        $location = trim($m[1]);
-                    }
-                }
+                $location = HttpStream::location($headers);
                 fclose($in);
 
-                if ($location === null || $location === '') {
+                if ($location === null) {
                     throw new \RuntimeException('Redirect response with no Location header.');
                 }
                 $url = $location;

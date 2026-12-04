@@ -153,7 +153,11 @@ class SchemaMigrator
 
     // ── Categories Support: standalone_category_table ─────────────────────
 
-    /** Creates standalone_category_table if a collective script is configured; null when nothing to do. */
+    /**
+     * Creates standalone_category_table if a collective script is configured; null when nothing to do.
+     *
+     * @return array{table: string, ok: bool, message: string}|null
+     */
     private function ensureStandaloneCategoryTable(): ?array
     {
         if (
@@ -190,7 +194,11 @@ class SchemaMigrator
 
     // ── Media gallery: media_table ──────────────────────────────────────────
 
-    /** Creates the media table for every install (regardless of collective_script); null when unconfigured or present. */
+    /**
+     * Creates the media table for every install (regardless of collective_script); null when unconfigured or present.
+     *
+     * @return array{table: string, ok: bool, message: string}|null
+     */
     private function ensureMediaTable(): ?array
     {
         if (
@@ -228,7 +236,11 @@ class SchemaMigrator
 
     // ── Event log: log_table ────────────────────────────────────────
 
-    /** Creates the admin event log table; a no-op when unconfigured or already present. */
+    /**
+     * Creates the admin event log table; a no-op when unconfigured or already present.
+     *
+     * @return array{table: string, ok: bool, message: string}|null
+     */
     private function ensureLogTable(): ?array
     {
         if (
@@ -388,6 +400,7 @@ class SchemaMigrator
      *
      * @param list<string> $textColumns
      * @param list<string> $reinterpretSql
+     * @return array{table: string, ok: bool, message: string}|null
      */
     private function migrateTable(string $table, array $textColumns, array $reinterpretSql): ?array
     {
@@ -421,6 +434,8 @@ class SchemaMigrator
 
             // FULLTEXT indexes block the VARBINARY/BLOB step (error 1283): drop
             // them in the first ALTER, re-add in the last.
+            // Index names come from the server's own schema; identifiers can't be bound.
+            /** @psalm-suppress TaintedInput */
             $fulltext   = $this->fulltextIndexes($table);
             $lastClause = count($reinterpretSql) - 1;
 

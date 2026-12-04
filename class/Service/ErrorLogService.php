@@ -196,7 +196,7 @@ class ErrorLogService
         // Bounded by MAX_BYTES, so reading the whole file is cheap.
         $lines = file($this->path(), FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
 
-        return $lines === false ? [] : array_values($lines);
+        return $lines === false ? [] : $lines;
     }
 
     private function path(): string

@@ -82,6 +82,8 @@ if (($_GET['action'] ?? '') === 'list') {
 
     $images = $mediaService->listPage($per_page, fu_request_page(), fu_request_show_all());
 
+    // Sent as application/json, never rendered as HTML.
+    /** @psalm-suppress TaintedInput */
     echo json_encode([
         'items'      => array_map($mediaService->rowToDto(...), $images->rows),
         'page'       => $images->page,

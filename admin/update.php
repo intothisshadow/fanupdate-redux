@@ -164,10 +164,14 @@ if ($action === 'download_backup' && $fu->verifyCsrfOrFail()) {
             ob_end_clean();
         }
         header('Content-Type: application/zip');
+        // downloadFileName() builds the name from digits matched in the stored name.
+        /** @psalm-suppress TaintedInput */
         header('Content-Disposition: attachment; filename="' . $backupManager->downloadFileName(basename($backupFile)) . '"');
         header('Content-Length: ' . (string) filesize($backupFile));
         header('X-Content-Type-Options: nosniff');
         header('Cache-Control: no-store');
+        // locateBackup() only returns backups this app made, inside the backup folder.
+        /** @psalm-suppress TaintedInput */
         readfile($backupFile);
         exit;
     }
@@ -405,6 +409,7 @@ function fu_update_format_bytes(?int $bytes): string
 }
 
 // ── Helper: status badge ────────────────────────────────────────────────────
+/** @param array<string, mixed> $summary */
 function fu_update_status_badge(array $summary): string
 {
     if ($summary['status'] === 'error') {
@@ -434,6 +439,8 @@ function fu_update_check_badge(string $status): string
 if (($_GET['action'] ?? '') === 'install-progress') {
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store');
+    // Sent as application/json, never rendered as HTML.
+    /** @psalm-suppress TaintedInput */
     echo json_encode($updateManager->getProgress() ?? ['message' => null], JSON_THROW_ON_ERROR);
     exit;
 }
@@ -444,6 +451,8 @@ if (($_GET['action'] ?? '') === 'download-log') {
     header('Content-Type: application/json; charset=utf-8');
     header('Content-Disposition: attachment; filename="fanupdate-update-log-' . gmdate('Y-m-d') . '.json"');
     header('Content-Length: ' . strlen($logJson));
+    // A JSON attachment, never rendered as HTML.
+    /** @psalm-suppress TaintedInput */
     echo $logJson;
     exit;
 }

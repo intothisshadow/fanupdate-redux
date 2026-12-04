@@ -98,6 +98,8 @@ if (isset($_POST['submit_comment'])) {
         $dupe_file = sys_get_temp_dir() . '/' . $dupe_key . '.json';
         if (is_file($dupe_file)) {
             $dupe_data = json_decode((string) file_get_contents($dupe_file), true);
+            // The hash only spots repeat comments; it is not a secret.
+            /** @psalm-suppress TaintedInput */
             if (
                 is_array($dupe_data)
                 && isset($dupe_data['time'], $dupe_data['hash'])
@@ -118,6 +120,8 @@ if (isset($_POST['submit_comment'])) {
         }
         $return_url = !empty($clean['returnto']) ? $clean['returnto'] : '/';
         [$return_page] = explode('#', $return_url);
+        // returnto passed fu_safe_return_url(); Psalm loses that through the $clean array.
+        /** @psalm-suppress TaintedInput */
         header('Location: ' . $return_page);
         exit;
     }
@@ -444,6 +448,8 @@ if (isset($_POST['submit_comment'])) {
     if ($_POST['submit_comment'] !== 'ajax') {
         if (isset($clean['approved']) && $clean['approved'] > 0 && $clean['returnto'] !== '') {
             [$return] = explode('#', $clean['returnto']);
+            // returnto passed fu_safe_return_url(); comment_id is the new row's number.
+            /** @psalm-suppress TaintedInput */
             header('Location: ' . $return . '#comment' . $clean['comment_id']);
         }
 

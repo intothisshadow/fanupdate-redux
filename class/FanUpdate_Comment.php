@@ -106,6 +106,10 @@ class FanUpdate_Comment
         return wpautop($body, true, false);
     }
 
+    /**
+     * @psalm-taint-specialize
+     * @psalm-taint-escape ($strip_tags is true ? 'html' : null)
+     */
     public function getAbstract(int $words = 0, bool $strip_tags = false): string
     {
         $text = $this->getBody();

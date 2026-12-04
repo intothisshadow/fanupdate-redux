@@ -236,13 +236,13 @@ class UpdateManager
         $merged = array_merge($existing, $state);
         $this->repository->saveState($merged);
 
-        if (($state['status'] ?? '') === 'ok') {
+        if ($state['status'] === 'ok') {
             $this->logEvent('check', 'ok', 'Checked for updates — latest known version: ' . (string) ($state['latestVersion'] ?? '?') . '.');
             if ($release !== null) {
                 $this->notifyIfNewRelease($release, $merged);
             }
         } else {
-            $this->logEvent('check', 'error', 'Update check failed: ' . (string) ($state['lastError'] ?? 'unknown error') . '.');
+            $this->logEvent('check', 'error', 'Update check failed: ' . $state['lastError'] . '.');
         }
 
         return $this->getStatusSummary();

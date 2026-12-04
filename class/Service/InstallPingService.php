@@ -26,6 +26,8 @@ declare(strict_types=1);
  * any later version.
  ******************************************************************************/
 
+require_once __DIR__ . '/../HttpStream.php';
+
 class InstallPingService
 {
     private const PING_INTERVAL_SECONDS = 30 * 24 * 3600;
@@ -243,7 +245,6 @@ class InstallPingService
         curl_exec($ch); // The response body is deliberately ignored.
         $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $error  = curl_error($ch);
-        curl_close($ch);
 
         if ($status === 0) {
             throw new \RuntimeException('Could not connect: ' . $error);
@@ -271,19 +272,11 @@ class InstallPingService
             ],
         ]);
 
-        $result = @file_get_contents($url, false, $context);
-
-        $status = 0;
-        foreach ($http_response_header ?? [] as $header) {
-            if (preg_match('#^HTTP/\S+\s+(\d{3})#', $header, $m)) {
-                $status = (int) $m[1];
-            }
-        }
-
-        if ($result === false && $status === 0) {
+        $response = HttpStream::fetch($url, $context);
+        if ($response === null) {
             throw new \RuntimeException('Could not connect to the install ping endpoint.');
         }
 
-        return $status;
+        return $response['status'];
     }
 }

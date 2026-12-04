@@ -6,8 +6,8 @@ declare(strict_types=1);
  * FanUpdate — GitHubUpdateProvider
  *
  * UpdateProviderInterface backed by the GitHub Releases API. Built for shared
- * hosting: no shell/Composer/Git, and cURL is optional (falls back to
- * file_get_contents() with a stream context).
+ * hosting: no shell/Composer/Git, and cURL is optional (falls back to PHP's
+ * HTTP stream wrapper).
  *
  * HTTPS only. Owner/repo are fixed constructor arguments, not admin-editable,
  * so the UI can't repoint this at another source; only the release channel
@@ -18,6 +18,8 @@ declare(strict_types=1);
  * the Free Software Foundation, either version 3 of the License, or
  * any later version.
  ******************************************************************************/
+
+require_once __DIR__ . '/../HttpStream.php';
 
 class GitHubUpdateProvider implements UpdateProviderInterface
 {
@@ -276,7 +278,6 @@ class GitHubUpdateProvider implements UpdateProviderInterface
 
         $body   = curl_exec($ch);
         $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
 
         if ($body === false || $status < 200 || $status >= 300) {
             return null;
@@ -303,19 +304,12 @@ class GitHubUpdateProvider implements UpdateProviderInterface
             ],
         ]);
 
-        $body = @file_get_contents($url, false, $context);
-        if ($body === false) {
+        $response = HttpStream::fetch($url, $context);
+        if ($response === null) {
             return null;
         }
 
-        $status = 0;
-        foreach ($http_response_header ?? [] as $header) {
-            if (preg_match('#^HTTP/\S+\s+(\d{3})#', $header, $m)) {
-                $status = (int) $m[1];
-            }
-        }
-
-        return ($status >= 200 && $status < 300) ? (string) $body : null;
+        return ($response['status'] >= 200 && $response['status'] < 300) ? $response['body'] : null;
     }
 
     /**
@@ -432,13 +426,10 @@ class GitHubUpdateProvider implements UpdateProviderInterface
         $body = curl_exec($ch);
 
         if ($body === false) {
-            $error = curl_error($ch);
-            curl_close($ch);
-            throw new \RuntimeException('Could not connect to GitHub: ' . $error);
+            throw new \RuntimeException('Could not connect to GitHub: ' . curl_error($ch));
         }
 
         $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
 
         return [$status, (string) $body];
     }
@@ -463,21 +454,14 @@ class GitHubUpdateProvider implements UpdateProviderInterface
             ],
         ]);
 
-        $body = @file_get_contents($url, false, $context);
+        $response = HttpStream::fetch($url, $context);
 
-        if ($body === false) {
+        if ($response === null) {
             throw new \RuntimeException(
                 'Could not connect to GitHub (allow_url_fopen may be disabled and the curl extension is not installed).'
             );
         }
 
-        $status = 0;
-        foreach ($http_response_header ?? [] as $header) {
-            if (preg_match('#^HTTP/\S+\s+(\d{3})#', $header, $m)) {
-                $status = (int) $m[1];
-            }
-        }
-
-        return [$status, (string) $body];
+        return [$response['status'], $response['body']];
     }
 }

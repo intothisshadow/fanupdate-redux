@@ -20,6 +20,8 @@ declare(strict_types=1);
  * any later version.
  ******************************************************************************/
 
+require_once __DIR__ . '/../HttpStream.php';
+
 class NewsFeedFetcher implements NewsFeedFetcherInterface
 {
     private const TIMEOUT_SECONDS = 8;
@@ -70,13 +72,10 @@ class NewsFeedFetcher implements NewsFeedFetcherInterface
         $body = curl_exec($ch);
 
         if ($body === false) {
-            $error = curl_error($ch);
-            curl_close($ch);
-            throw new \RuntimeException('Could not connect to news feed: ' . $error);
+            throw new \RuntimeException('Could not connect to news feed: ' . curl_error($ch));
         }
 
         $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
 
         return [$status, (string) $body];
     }
@@ -98,22 +97,15 @@ class NewsFeedFetcher implements NewsFeedFetcherInterface
             ],
         ]);
 
-        $body = @file_get_contents($url, false, $context);
+        $response = HttpStream::fetch($url, $context);
 
-        if ($body === false) {
+        if ($response === null) {
             throw new \RuntimeException(
                 'Could not connect to news feed (allow_url_fopen may be disabled and the curl extension is not installed).'
             );
         }
 
-        $status = 0;
-        foreach ($http_response_header ?? [] as $header) {
-            if (preg_match('#^HTTP/\S+\s+(\d{3})#', $header, $m)) {
-                $status = (int) $m[1];
-            }
-        }
-
-        return [$status, (string) $body];
+        return [$response['status'], $response['body']];
     }
 
     /** @return array<int, array{title: string, link: string, date: string, description: string}> */

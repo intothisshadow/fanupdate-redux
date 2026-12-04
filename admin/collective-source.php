@@ -83,6 +83,12 @@ if (isset($_POST['action']) && $_POST['action'] === 'update' && !$fu->verifyCsrf
         }
     }
 
+    // Blank falls back to blog-config.php's table.
+    if ($collectiveTable !== '' && !$columns->isValidTableName($collectiveTable)) {
+        $ok = false;
+        $fu->addErr('Settings not saved: enter a valid <strong>collective table</strong> name (letters, numbers and underscores, optionally as database.table).');
+    }
+
     foreach ($ok ? $updates : [] as $key => $value) {
         if ($optionService->updateOption($key, $value) === null) {
             $ok = false;

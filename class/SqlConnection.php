@@ -202,6 +202,8 @@ class SqlConnection
      * null) and return false. Use query() for exceptions.
      *
      * @param array<int|string, mixed> $params
+     * @psalm-taint-sink sql $Sql
+     * @psalm-database-query $Sql $params result
      */
     public function Execute(string $Sql, ?string $err_msg = 'Could not execute query.', array $params = []): bool
     {
@@ -228,6 +230,8 @@ class SqlConnection
      * yields an empty result rather than throwing.
      *
      * @param array<int|string, mixed> $params
+     * @psalm-taint-sink sql $sql
+     * @psalm-database-query $sql $params rows
      */
     public function paginate(
         string $sql,
@@ -260,6 +264,7 @@ class SqlConnection
 
     // ── result navigation ───────────────────────────────────────────────────
 
+    /** @psalm-database-fetch */
     public function ReadRecord(): array|false
     {
         $res = $this->GetLastResult();
@@ -276,6 +281,8 @@ class SqlConnection
      *
      * @param array<int|string, mixed> $params
      * @return array<string, mixed>
+     * @psalm-taint-sink sql $sql
+     * @psalm-database-query $sql $params result
      */
     public function GetRecord(string $sql = '', array $params = []): array
     {
@@ -299,6 +306,8 @@ class SqlConnection
      *
      * @param array<int|string, mixed> $params
      * @return int|float|string|bool|null
+     * @psalm-taint-sink sql $sql
+     * @psalm-database-query $sql $params value
      */
     public function GetFirstCell(string $sql = '', array $params = []): mixed
     {
@@ -320,6 +329,8 @@ class SqlConnection
      *
      * @param array<int|string, mixed> $params
      * @return array<int, array<string, mixed>>
+     * @psalm-taint-sink sql $sql
+     * @psalm-database-query $sql $params rows
      */
     public function GetAll(string $sql = '', array $params = []): array
     {
@@ -351,6 +362,8 @@ class SqlConnection
      *
      * @param array<int|string, mixed> $params
      * @throws \PDOException on prepare or execute failure.
+     * @psalm-taint-sink sql $sql
+     * @psalm-database-query $sql $params result
      */
     public function query(string $sql, array $params = []): \PDOStatement
     {
@@ -363,6 +376,8 @@ class SqlConnection
      * @param array<int|string, mixed> $params
      * @return array<string, mixed>
      * @throws \PDOException on prepare or execute failure.
+     * @psalm-taint-sink sql $sql
+     * @psalm-database-query $sql $params result
      */
     public function fetch(string $sql, array $params = []): array
     {
@@ -377,6 +392,8 @@ class SqlConnection
      * @param array<int|string, mixed> $params
      * @return array<int, array<string, mixed>>
      * @throws \PDOException on prepare or execute failure.
+     * @psalm-taint-sink sql $sql
+     * @psalm-database-query $sql $params rows
      */
     public function fetchAll(string $sql, array $params = []): array
     {
@@ -391,6 +408,8 @@ class SqlConnection
      * @param array<int|string, mixed> $params
      * @return int|float|string|bool|null
      * @throws \PDOException on prepare or execute failure.
+     * @psalm-taint-sink sql $sql
+     * @psalm-database-query $sql $params value
      */
     public function fetchColumn(string $sql, array $params = []): mixed
     {

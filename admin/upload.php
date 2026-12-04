@@ -55,12 +55,15 @@ header('Content-Type: application/json; charset=UTF-8');
 
 function upload_json_error(string $msg): never
 {
+    // Sent as application/json (above), never rendered as HTML.
+    /** @psalm-suppress TaintedInput */
     echo json_encode(['ok' => false, 'error' => $msg]);
     exit;
 }
 
 function upload_json_ok(string $url, string $thumb, string $filename): never
 {
+    /** @psalm-suppress TaintedInput */
     echo json_encode(['ok' => true, 'url' => $url, 'thumb' => $thumb, 'filename' => $filename]);
     exit;
 }

@@ -5,9 +5,9 @@ declare(strict_types=1);
 /*****************************************************************************
  * FanUpdate — CollectiveColumns
  *
- * Defaults and validation for the collective table's key and name columns
- * (the col_id/col_subj options). Column names can't be bound as query
- * parameters, so only a usable identifier may reach SQL.
+ * Defaults and validation for the collective table and its key and name columns
+ * (the collective_table/col_id/col_subj options). Identifiers can't be bound as
+ * query parameters, so only a usable one may reach SQL.
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -28,6 +28,14 @@ final class CollectiveColumns
     public function isValidName(string $name): bool
     {
         return preg_match('/^(?:(?!\d+$)[A-Za-z0-9_$]+|`[^`\x00]+`)$/D', $name) === 1;
+    }
+
+    /** A table name, optionally qualified as database.table; quotes are never allowed. */
+    public function isValidTableName(string $name): bool
+    {
+        $part = '(?:(?!\d+(?:\.|$))[A-Za-z0-9_$]+|`[^`\'\\\\\x00]+`)';
+
+        return preg_match('/^' . $part . '(?:\.' . $part . ')?$/D', $name) === 1;
     }
 
     /** $name if usable, otherwise the script's default key column. */

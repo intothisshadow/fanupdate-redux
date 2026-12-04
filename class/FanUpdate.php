@@ -306,7 +306,7 @@ class FanUpdate
         // Pass null as $err_msg so a missing table (fresh install) is silent.
         if ($this->db->Execute($query, null)) {
             while ($row = $this->db->ReadRecord()) {
-                if ($row['optvalue'] !== '') {
+                if ($row['optvalue'] !== '' && !$this->isConfigFileOnly($row['optkey'])) {
                     $this->addOpt($row['optkey'], $row['optvalue']);
                 }
             }
@@ -325,6 +325,20 @@ class FanUpdate
         return false;
     }
 
+    /**
+     * Table names and database credentials come from blog-config.php only:
+     * table names go into SQL unescaped. collective_table is the one table
+     * set in the admin, and is validated after loading.
+     */
+    private function isConfigFileOnly(string $key): bool
+    {
+        if (in_array($key, ['dbhost', 'dbuser', 'dbpass', 'dbname'], true)) {
+            return true;
+        }
+
+        return str_ends_with($key, '_table') && $key !== 'collective_table';
+    }
+
     public function addOpt(string $key, mixed $value): void
     {
         $this->_cfg[$key] = $value;
@@ -338,6 +352,16 @@ class FanUpdate
         return $opt === false || !in_array(strtolower(trim((string) $opt)), ['n', 'no', '0'], true);
     }
 
+    /**
+     * The listed options are SQL identifiers: from blog-config.php, or
+     * validated on loading and saving. No other option is safe in SQL. The
+     * table names set only in blog-config.php are also safe in HTML.
+     *
+     * @psalm-taint-specialize
+     * @psalm-taint-escape ($opt_name is 'blog_table'|'catjoin_table'|'comments_table'|'options_table'|'blacklist_table'|'catoptions_table'|'smilies_table'|'media_table'|'log_table'|'standalone_category_table' ? 'html' : null)
+     * @psalm-taint-escape ($opt_name is 'blog_table'|'catjoin_table'|'comments_table'|'options_table'|'blacklist_table'|'catoptions_table'|'smilies_table'|'media_table'|'log_table'|'standalone_category_table' ? 'has_quotes' : null)
+     * @psalm-taint-escape ($opt_name is 'blog_table'|'catjoin_table'|'comments_table'|'options_table'|'blacklist_table'|'catoptions_table'|'smilies_table'|'media_table'|'log_table'|'standalone_category_table'|'collective_table'|'col_id'|'col_subj' ? 'sql' : null)
+     */
     public function getOpt(string $opt_name, bool $returnLiteral = false): mixed
     {
         if (!isset($this->_cfg[$opt_name])) {
@@ -362,7 +386,8 @@ class FanUpdate
      * Resolves collective_script/col_id/col_subj from the options table,
      * falling back (read-only) to blog-config.php's legacy values on
      * installs that haven't run the migration yet. Missing or unusable column
-     * names get the script's defaults.
+     * names get the script's defaults, and an unusable collective_table gets
+     * blog-config.php's.
      */
     private function resolveCollectiveScriptConfig(): void
     {
@@ -390,6 +415,10 @@ class FanUpdate
         $this->_cfg['collective_script'] = $script;
         $this->_cfg['col_id']            = $columns->idColumn($script, $colId);
         $this->_cfg['col_subj']          = $columns->subjectColumn($script, $colSubj);
+
+        if (!$columns->isValidTableName((string) ($this->_cfg['collective_table'] ?? ''))) {
+            $this->_cfg['collective_table'] = (string) ($fanupdate['collective_table'] ?? '');
+        }
     }
 
     /**

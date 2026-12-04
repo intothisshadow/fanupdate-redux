@@ -351,6 +351,13 @@ set_exception_handler('fu_uncaught_exception_handler');
 
 // _____________________________________________ VALIDATION
 
+/**
+ * Not an output escaper: quotes survive. Only the values of an array are
+ * cleaned, never its keys.
+ *
+ * @psalm-taint-specialize
+ * @psalm-taint-escape ($allowtags is true ? null : 'html')
+ */
 function clean_input(mixed $str, bool $allowtags = false): mixed
 {
     if (is_array($str)) {
@@ -376,6 +383,9 @@ function clean_walk(mixed &$item, mixed $key, bool $allowtags): void
  * A search term that is safe for MATCH ... AGAINST (? IN BOOLEAN MODE): words,
  * numbers, underscores and apostrophes only, so operator characters (+ - ( ) " ...)
  * from visitors cannot cause an SQL syntax error. Non-string input (?q[]=x) gives ''.
+ *
+ * @psalm-taint-specialize
+ * @psalm-taint-escape html
  */
 function fu_fulltext_search_term(mixed $raw): string
 {
@@ -408,6 +418,12 @@ function is_url(string $url): bool
  * is not HTML-escaped.
  *
  * @param list<string> $siteUrls
+ * @psalm-taint-specialize
+ * @psalm-taint-escape redirect
+ * @psalm-taint-escape header
+ * @psalm-taint-escape url_scheme
+ * @psalm-taint-escape url_component
+ * @psalm-taint-escape url_path
  */
 function fu_safe_return_url(string $url, array $siteUrls): string
 {
@@ -435,6 +451,12 @@ function fu_safe_return_url(string $url, array $siteUrls): string
 /**
  * A request path (PHP_SELF, REQUEST_URI) that cannot point off the site: a
  * leading "//host" is collapsed to "/". The result is not HTML-escaped.
+ *
+ * Not marked as a redirect escape: an absolute URL passes through, so this is
+ * only safe for server-supplied request paths.
+ *
+ * @psalm-taint-specialize
+ * @psalm-taint-escape header
  */
 function fu_local_path(string $path): string
 {

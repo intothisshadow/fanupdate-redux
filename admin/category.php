@@ -311,15 +311,15 @@ if (!$showform && $orphanedCategoryIds !== []) { ?>
 
                 $class = ($class === 'even') ? 'odd' : 'even';
                 echo '<tr class="' . $class . '">';
-                echo '<td>' . $rowCatId . '</td>';
+                echo '<td class="cell-meta">' . $rowCatId . '</td>';
                 echo '<td class="cell-title">' . htmlspecialchars((string) $row['cname'], ENT_QUOTES, 'UTF-8') . '</td>';
                 if ($hybridMode) {
                     $badgeClass = $rowIsStandalone ? 'badge-success' : 'badge-muted';
-                    echo '<td><span class="badge ' . $badgeClass . '">'
+                    echo '<td class="cell-meta"><span class="badge ' . $badgeClass . '">'
                         . htmlspecialchars(fanupdate_category_source_label($rowIsStandalone, $collectiveScript), ENT_QUOTES, 'UTF-8')
                         . '</span></td>';
                 }
-                echo '<td>' . (int) $row['num'] . '</td>';
+                echo '<td class="cell-meta">' . (int) $row['num'] . '</td>';
                 echo '<td class="form"><a href="get-code.php?cat=' . $rowCatId . '" class="button">Get code</a></td>';
                 echo '<td class="form"><a href="category.php?id=' . $rowCatId . '" class="edit button">Edit</a></td>';
                 if ($rowIsStandalone) {

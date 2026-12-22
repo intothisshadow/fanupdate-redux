@@ -1692,6 +1692,19 @@ div#fanupdate textarea {
     }
     table:has(> thead) tbody td.cell-title::before { display: none; }
 
+    /* td.cell-meta holds a short value: label and value share one line. */
+    table:has(> thead) tbody td.cell-meta[data-label] {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+    }
+    table:has(> thead) tbody td.cell-meta[data-label]::before {
+        flex: 0 0 auto;
+        min-width: 5.5rem;
+        white-space: nowrap;
+        margin-bottom: 0;
+    }
+
     /* Action buttons share the card's last row evenly. */
     table:has(> thead) tbody td.form form { margin: 0; }
     table:has(> thead) tbody td.form .button,

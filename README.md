@@ -60,7 +60,7 @@ $fanupdate['dbuser'] = 'db_user';
 $fanupdate['dbpass'] = 'db_pass';
 ```
 
-You **must** set the database variables before running the installer. Until installation finishes, opening the front page or `admin/` sends you to `install.php` automatically (and `install.php` tells you to create `blog-config.php` if it isn't there yet). The table name variables only need changing if you are integrating with a collective management script (see [Collective integration](#collective-integration)).
+You **must** set the database variables before running the installer. Until installation finishes, opening the front page or `admin/` sends you to `install.php` automatically (and `install.php` tells you to create `blog-config.php` if it isn't there yet). The table name variables only need changing if you are integrating with a collective management script (see [Collective integration](#collective-integration)). Table names may contain letters, numbers, underscores and `$`, optionally written as `database.table`; any other name stops FanUpdate with an error that names the setting.
 
 Admin credentials (username/password) are **not** configured here at all — you'll set them interactively on the installer form in step 3, and they're stored as plain options-table rows (bcrypt hash for the password) from then on. Change them later from **Admin → Account**, never by editing this file.
 

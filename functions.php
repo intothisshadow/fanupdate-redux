@@ -24,6 +24,7 @@ require_once(__DIR__ . '/class/PaginatedResult.php');
 require_once(__DIR__ . '/class/PaginationRenderer.php');
 require_once(__DIR__ . '/class/Service/CollectiveScriptNormalizer.php');
 require_once(__DIR__ . '/class/Service/CollectiveColumns.php');
+require_once(__DIR__ . '/class/Service/ConfigFile.php');
 require_once(__DIR__ . '/class/Service/TextFormatter.php');
 require_once(__DIR__ . '/class/Service/HtmlSanitizer.php');
 require_once(__DIR__ . '/class/FanUpdate.php');
@@ -583,26 +584,12 @@ function fu_build_upgrade_runner(FanUpdate $fu): UpgradeRunner
 {
     global $fanupdate, $coltable;
 
-    $collectiveScriptConfigured = $fu->hasCollectiveScript();
-    $standaloneCategoryTableOpt = (string) $fu->getOpt('standalone_category_table');
-    $mediaTableOpt              = (string) $fu->getOpt('media_table');
-    $logTableOpt                = (string) $fu->getOpt('log_table');
-
     $schemaMigrator = new SchemaMigrator(
         $fu->db,
-        (string) $fu->getOpt('blog_table'),
-        (string) $fu->getOpt('comments_table'),
+        $fu->getConfigFile(),
         (string) $fu->getOpt('collective_table'),
-        (string) $fu->getOpt('catjoin_table'),
-        (string) $fu->getOpt('options_table'),
-        (string) $fu->getOpt('blacklist_table'),
-        (string) $fu->getOpt('catoptions_table'),
-        (string) $fu->getOpt('smilies_table'),
         (string) $fu->getOpt('col_subj'),
-        $collectiveScriptConfigured,
-        $standaloneCategoryTableOpt !== '' ? $standaloneCategoryTableOpt : null,
-        $mediaTableOpt !== '' ? $mediaTableOpt : null,
-        $logTableOpt !== '' ? $logTableOpt : null
+        $fu->hasCollectiveScript()
     );
 
     $legacyCollectiveScript = (string) ($fanupdate['collective_script'] ?? 'n');

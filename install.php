@@ -637,19 +637,10 @@ if (!$fu->noErr()) {
 
     $schemaMigrator = new SchemaMigrator(
         $fu->db,
-        (string) $fu->getOpt('blog_table'),
-        (string) $fu->getOpt('comments_table'),
+        $fu->getConfigFile(),
         (string) $fu->getOpt('collective_table'),
-        (string) $fu->getOpt('catjoin_table'),
-        (string) $fu->getOpt('options_table'),
-        (string) $fu->getOpt('blacklist_table'),
-        (string) $fu->getOpt('catoptions_table'),
-        (string) $fu->getOpt('smilies_table'),
         (string) $fu->getOpt('col_subj'),
-        $fu->hasCollectiveScript(),
-        ((string) $fu->getOpt('standalone_category_table')) !== '' ? (string) $fu->getOpt('standalone_category_table') : null,
-        ((string) $fu->getOpt('media_table')) !== '' ? (string) $fu->getOpt('media_table') : null,
-        ((string) $fu->getOpt('log_table')) !== '' ? (string) $fu->getOpt('log_table') : null
+        $fu->hasCollectiveScript()
     );
 
     foreach ($schemaMigrator->runPendingSchemaChanges() as $migrationResult) {

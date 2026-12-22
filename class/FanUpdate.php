@@ -77,13 +77,20 @@ class FanUpdate
 
     private static FanUpdate $instance;
 
+    private ?ConfigFile $configFile = null;
+
     // ── constructor ─────────────────────────────────────────────────────────
 
     private function __construct()
     {
         global $fanupdate;
 
-        $this->_cfg = array_merge($fanupdate, $this->config);
+        $this->configFile = ConfigFile::fromArray($fanupdate);
+        $this->_cfg       = array_filter(
+            array_merge($fanupdate, $this->config),
+            fn (string|int $key): bool => !$this->configFile->owns((string) $key),
+            ARRAY_FILTER_USE_KEY
+        );
 
         // collective_script/col_id/col_subj are resolved later, in
         // resolveCollectiveScriptConfig(), once DB options are loaded.
@@ -313,7 +320,7 @@ class FanUpdate
         // Pass null as $err_msg so a missing table (fresh install) is silent.
         if ($this->db->Execute($query, null)) {
             while ($row = $this->db->ReadRecord()) {
-                if ($row['optvalue'] !== '' && !$this->isConfigFileOnly($row['optkey'])) {
+                if ($row['optvalue'] !== '') {
                     $this->addOpt($row['optkey'], $row['optvalue']);
                 }
             }
@@ -332,22 +339,19 @@ class FanUpdate
         return false;
     }
 
-    /**
-     * Table names and database credentials come from blog-config.php only:
-     * table names go into SQL unescaped. collective_table is the one table
-     * set in the admin, and is validated after loading.
-     */
-    private function isConfigFileOnly(string $key): bool
+    /** The blog-config.php values: database settings and table names. */
+    public function getConfigFile(): ConfigFile
     {
-        if (in_array($key, ['dbhost', 'dbuser', 'dbpass', 'dbname'], true)) {
-            return true;
-        }
-
-        return str_ends_with($key, '_table') && $key !== 'collective_table';
+        return $this->configFile ??= ConfigFile::fromArray($GLOBALS['fanupdate'] ?? []);
     }
 
+    /** Sets an option. Values that blog-config.php provides cannot be replaced. */
     public function addOpt(string $key, mixed $value): void
     {
+        if ($this->getConfigFile()->owns($key)) {
+            return;
+        }
+
         $this->_cfg[$key] = $value;
     }
 
@@ -371,6 +375,12 @@ class FanUpdate
      */
     public function getOpt(string $opt_name, bool $returnLiteral = false): mixed
     {
+        $configFile = $this->getConfigFile();
+
+        if ($configFile->owns($opt_name)) {
+            return $configFile->get($opt_name) ?? false;
+        }
+
         if (!isset($this->_cfg[$opt_name])) {
             return false;
         }
@@ -400,6 +410,7 @@ class FanUpdate
     {
         global $fanupdate, $coltable;
 
+        $configCollectiveTable = $this->getConfigFile()->collectiveTable;
         $storedScript = $this->getOpt('collective_script', true);
 
         if ($storedScript !== false && $storedScript !== '') {
@@ -424,7 +435,7 @@ class FanUpdate
         $this->_cfg['col_subj']          = $columns->subjectColumn($script, $colSubj);
 
         if (!$columns->isValidTableName((string) ($this->_cfg['collective_table'] ?? ''))) {
-            $this->_cfg['collective_table'] = (string) ($fanupdate['collective_table'] ?? '');
+            $this->_cfg['collective_table'] = $configCollectiveTable;
         }
     }
 

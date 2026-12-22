@@ -13,9 +13,10 @@ declare(strict_types=1);
  *    change alone rebuilds it). tableHasMisEncodedUtf8() decides between a
  *    plain CONVERT and a binary-intermediate reinterpretation.
  *
- * Table names are injected rather than read from the FanUpdate singleton,
- * so the class is unit-testable with a mock SqlConnection. Optional tables
- * are nullable so installs predating them are a no-op, and collective_table
+ * Table names are injected (as a ConfigFile) rather than read from the
+ * FanUpdate singleton, so the class is unit-testable with a mock
+ * SqlConnection. Optional tables may be empty so installs predating them
+ * are a no-op, and collective_table
  * is migrated only in standalone mode (otherwise it belongs to the
  * external script).
  *
@@ -27,22 +28,39 @@ declare(strict_types=1);
 
 class SchemaMigrator
 {
+    private readonly string $blogTable;
+    private readonly string $commentsTable;
+    private readonly string $catjoinTable;
+    private readonly string $optionsTable;
+    private readonly string $blacklistTable;
+    private readonly string $catoptionsTable;
+    private readonly string $smiliesTable;
+    private readonly string $standaloneCategoryTable;
+    private readonly string $mediaTable;
+    private readonly string $logTable;
+
+    /**
+     * @param string $collectiveTable The collective table in use (it can be set in the admin, so it
+     *        is not taken from $config); the other table names come from $config, where an empty
+     *        optional name means the table is not used.
+     */
     public function __construct(
         private readonly SqlConnection $db,
-        private readonly string $blogTable,
-        private readonly string $commentsTable,
+        ConfigFile $config,
         private readonly string $collectiveTable,
-        private readonly string $catjoinTable,
-        private readonly string $optionsTable,
-        private readonly string $blacklistTable,
-        private readonly string $catoptionsTable,
-        private readonly string $smiliesTable,
         private readonly string $colSubj,
         private readonly bool $collectiveScriptConfigured,
-        private readonly ?string $standaloneCategoryTable,
-        private readonly ?string $mediaTable = null,
-        private readonly ?string $logTable = null,
     ) {
+        $this->blogTable               = $config->blogTable;
+        $this->commentsTable           = $config->commentsTable;
+        $this->catjoinTable            = $config->catjoinTable;
+        $this->optionsTable            = $config->optionsTable;
+        $this->blacklistTable          = $config->blacklistTable;
+        $this->catoptionsTable         = $config->catoptionsTable;
+        $this->smiliesTable            = $config->smiliesTable;
+        $this->standaloneCategoryTable = $config->standaloneCategoryTable;
+        $this->mediaTable              = $config->mediaTable;
+        $this->logTable                = $config->logTable;
     }
 
     /** Read-only (one information_schema lookup per table): whether runPendingSchemaChanges() would do anything. */
@@ -50,7 +68,6 @@ class SchemaMigrator
     {
         if (
             $this->collectiveScriptConfigured
-            && $this->standaloneCategoryTable !== null
             && $this->standaloneCategoryTable !== ''
             && !$this->tableExists($this->standaloneCategoryTable)
         ) {
@@ -58,16 +75,14 @@ class SchemaMigrator
         }
 
         if (
-            $this->mediaTable !== null
-            && $this->mediaTable !== ''
+            $this->mediaTable !== ''
             && !$this->tableExists($this->mediaTable)
         ) {
             return true;
         }
 
         if (
-            $this->logTable !== null
-            && $this->logTable !== ''
+            $this->logTable !== ''
             && !$this->tableExists($this->logTable)
         ) {
             return true;
@@ -162,7 +177,6 @@ class SchemaMigrator
     {
         if (
             !$this->collectiveScriptConfigured
-            || $this->standaloneCategoryTable === null
             || $this->standaloneCategoryTable === ''
             || $this->tableExists($this->standaloneCategoryTable)
         ) {
@@ -202,8 +216,7 @@ class SchemaMigrator
     private function ensureMediaTable(): ?array
     {
         if (
-            $this->mediaTable === null
-            || $this->mediaTable === ''
+            $this->mediaTable === ''
             || $this->tableExists($this->mediaTable)
         ) {
             return null;
@@ -244,8 +257,7 @@ class SchemaMigrator
     private function ensureLogTable(): ?array
     {
         if (
-            $this->logTable === null
-            || $this->logTable === ''
+            $this->logTable === ''
             || $this->tableExists($this->logTable)
         ) {
             return null;
@@ -354,7 +366,7 @@ class SchemaMigrator
             ],
         ];
 
-        if ($this->standaloneCategoryTable !== null && $this->standaloneCategoryTable !== '') {
+        if ($this->standaloneCategoryTable !== '') {
             $defs[] = [
                 'table'          => $this->standaloneCategoryTable,
                 'textColumns'    => ['name'],

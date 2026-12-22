@@ -19,18 +19,22 @@ declare(strict_types=1);
  * any later version.
  ******************************************************************************/
 
-require_once __DIR__ . '/../HttpStream.php';
+require_once __DIR__ . '/../Http/HttpClient.php';
 
 class GitHubUpdateProvider implements UpdateProviderInterface
 {
     private const API_BASE        = 'https://api.github.com';
     private const TIMEOUT_SECONDS = 12;
 
+    private readonly HttpClientInterface $http;
+
     public function __construct(
         private readonly string $owner,
         private readonly string $repo,
         private readonly ?string $token = null,
+        ?HttpClientInterface $http = null,
     ) {
+        $this->http = $http ?? new HttpClient();
     }
 
     public function getProviderName(): string
@@ -245,71 +249,18 @@ class GitHubUpdateProvider implements UpdateProviderInterface
         }
 
         try {
-            $body = function_exists('curl_init')
-                ? $this->fetchAssetViaCurl($url)
-                : $this->fetchAssetViaStream($url);
-        } catch (\Throwable) {
+            $response = $this->http->send(new HttpRequest(
+                $url,
+                headers: ['User-Agent' => 'FanUpdateRedux-Updater', 'Range' => 'bytes=0-65535'],
+                timeoutSeconds: self::TIMEOUT_SECONDS,
+                connectTimeoutSeconds: self::TIMEOUT_SECONDS,
+                maxRedirects: 3,
+            ));
+        } catch (HttpException) {
             return null;
         }
 
-        return $body !== null ? substr($body, 0, 65536) : null;
-    }
-
-    private function fetchAssetViaCurl(string $url): ?string
-    {
-        $ch = curl_init($url);
-        if ($ch === false) {
-            return null;
-        }
-
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_MAXREDIRS      => 3,
-            CURLOPT_TIMEOUT        => self::TIMEOUT_SECONDS,
-            CURLOPT_CONNECTTIMEOUT => self::TIMEOUT_SECONDS,
-            CURLOPT_PROTOCOLS      => CURLPROTO_HTTPS,
-            CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
-            CURLOPT_USERAGENT      => 'FanUpdateRedux-Updater',
-            CURLOPT_SSL_VERIFYPEER => true,
-            CURLOPT_SSL_VERIFYHOST => 2,
-            CURLOPT_RANGE          => '0-65535',
-        ]);
-
-        $body   = curl_exec($ch);
-        $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-
-        if ($body === false || $status < 200 || $status >= 300) {
-            return null;
-        }
-
-        return (string) $body;
-    }
-
-    private function fetchAssetViaStream(string $url): ?string
-    {
-        $context = stream_context_create([
-            'http' => [
-                'method'           => 'GET',
-                'header'           => 'User-Agent: FanUpdateRedux-Updater' . "\r\n" . 'Range: bytes=0-65535',
-                'timeout'          => self::TIMEOUT_SECONDS,
-                'ignore_errors'    => true,
-                'protocol_version' => 1.1,
-                'follow_location'  => 1,
-                'max_redirects'    => 4,
-            ],
-            'ssl' => [
-                'verify_peer'      => true,
-                'verify_peer_name' => true,
-            ],
-        ]);
-
-        $response = HttpStream::fetch($url, $context);
-        if ($response === null) {
-            return null;
-        }
-
-        return ($response['status'] >= 200 && $response['status'] < 300) ? $response['body'] : null;
+        return $response->isSuccess() ? substr($response->body, 0, 65536) : null;
     }
 
     /**
@@ -368,17 +319,27 @@ class GitHubUpdateProvider implements UpdateProviderInterface
         }
 
         $headers = [
-            'User-Agent: FanUpdateRedux-Updater',
-            'Accept: application/vnd.github+json',
-            'X-GitHub-Api-Version: 2022-11-28',
+            'User-Agent'           => 'FanUpdateRedux-Updater',
+            'Accept'               => 'application/vnd.github+json',
+            'X-GitHub-Api-Version' => '2022-11-28',
         ];
         if ($this->token !== null && $this->token !== '') {
-            $headers[] = 'Authorization: Bearer ' . $this->token;
+            $headers['Authorization'] = 'Bearer ' . $this->token;
         }
 
-        [$status, $body] = function_exists('curl_init')
-            ? $this->requestViaCurl($url, $headers)
-            : $this->requestViaStream($url, $headers);
+        try {
+            $response = $this->http->send(new HttpRequest(
+                $url,
+                headers: $headers,
+                timeoutSeconds: self::TIMEOUT_SECONDS,
+                connectTimeoutSeconds: self::TIMEOUT_SECONDS,
+            ));
+        } catch (HttpException $e) {
+            throw new \RuntimeException('Could not connect to GitHub: ' . $e->getMessage(), 0, $e);
+        }
+
+        $status = $response->status;
+        $body   = $response->body;
 
         if ($status === 403 && stripos($body, 'rate limit') !== false) {
             throw new \RuntimeException(
@@ -399,69 +360,5 @@ class GitHubUpdateProvider implements UpdateProviderInterface
         } catch (\JsonException $e) {
             throw new \RuntimeException('Could not parse the GitHub API response: ' . $e->getMessage());
         }
-    }
-
-    /**
-     * @param array<int, string> $headers
-     * @return array{0:int,1:string}
-     */
-    private function requestViaCurl(string $url, array $headers): array
-    {
-        $ch = curl_init($url);
-        if ($ch === false) {
-            throw new \RuntimeException('Could not initialise a cURL handle.');
-        }
-
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_HTTPHEADER     => $headers,
-            CURLOPT_TIMEOUT        => self::TIMEOUT_SECONDS,
-            CURLOPT_CONNECTTIMEOUT => self::TIMEOUT_SECONDS,
-            CURLOPT_PROTOCOLS      => CURLPROTO_HTTPS,
-            CURLOPT_MAXREDIRS      => 3,
-            CURLOPT_SSL_VERIFYPEER => true,
-            CURLOPT_SSL_VERIFYHOST => 2,
-        ]);
-
-        $body = curl_exec($ch);
-
-        if ($body === false) {
-            throw new \RuntimeException('Could not connect to GitHub: ' . curl_error($ch));
-        }
-
-        $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-
-        return [$status, (string) $body];
-    }
-
-    /**
-     * @param array<int, string> $headers
-     * @return array{0:int,1:string}
-     */
-    private function requestViaStream(string $url, array $headers): array
-    {
-        $context = stream_context_create([
-            'http' => [
-                'method'           => 'GET',
-                'header'           => implode("\r\n", $headers),
-                'timeout'          => self::TIMEOUT_SECONDS,
-                'ignore_errors'    => true,
-                'protocol_version' => 1.1,
-            ],
-            'ssl' => [
-                'verify_peer'      => true,
-                'verify_peer_name' => true,
-            ],
-        ]);
-
-        $response = HttpStream::fetch($url, $context);
-
-        if ($response === null) {
-            throw new \RuntimeException(
-                'Could not connect to GitHub (allow_url_fopen may be disabled and the curl extension is not installed).'
-            );
-        }
-
-        return [$response['status'], $response['body']];
     }
 }

@@ -59,7 +59,7 @@ const FU_UPDATE_PROVIDER_REPO  = 'fanupdate-redux';
 
 // ── install ping (Opt-In Anonymous Install Ping — see admin/privacy.php,
 // class/Service/InstallPingService.php) ─────────────────────────────────────
-// Independent of the update provider above (own endpoint and request code).
+// Independent of the update provider above (own endpoint and settings); both send requests through HttpClient.
 
 const FU_INSTALL_PING_URL = 'https://coding.unloved-heart.net/fanupdate-redux/install-tracking-server/ping.php';
 

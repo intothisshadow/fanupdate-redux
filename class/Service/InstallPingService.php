@@ -11,9 +11,9 @@ declare(strict_types=1);
  * count and PHP-version breakdown.
  *
  * Deliberately independent of the update manager: its own repository,
- * transport and endpoint. The duplication is intentional, since the two
- * features must share no handlers or endpoints and neither may depend on the
- * other being enabled.
+ * settings and endpoint, and neither feature may depend on the other being
+ * enabled. Both send their requests through the shared HttpClient, which
+ * knows nothing about either feature.
  *
  * Scheduling is opportunistic (no cron on shared hosts): maybePingIfDue() is
  * cheap enough for every Dashboard load and only contacts the network once
@@ -26,28 +26,22 @@ declare(strict_types=1);
  * any later version.
  ******************************************************************************/
 
-require_once __DIR__ . '/../HttpStream.php';
+require_once __DIR__ . '/../Http/HttpClient.php';
 
 class InstallPingService
 {
     private const PING_INTERVAL_SECONDS = 30 * 24 * 3600;
     private const TIMEOUT_SECONDS        = 3;
 
-    /** @var callable(string, array<string, string>): int */
-    private $transport;
+    private readonly HttpClientInterface $http;
 
-    /**
-     * @param null|callable(string, array<string, string>): int $transport
-     *        Test override: receives the URL and POST fields, returns the HTTP
-     *        status (or throws). Defaults to cURL/stream.
-     */
     public function __construct(
         private readonly PrivacyRepositoryInterface $repository,
         private readonly string $installedVersionRaw,
         private readonly string $pingUrl,
-        ?callable $transport = null,
+        ?HttpClientInterface $http = null,
     ) {
-        $this->transport = $transport ?? $this->defaultTransport(...);
+        $this->http = $http ?? new HttpClient();
     }
 
     public function isEnabled(): bool
@@ -175,10 +169,24 @@ class InstallPingService
             'php_version'  => PHP_VERSION,
         ];
 
-        $status = ($this->transport)($this->pingUrl, $fields);
+        try {
+            $response = $this->http->send(new HttpRequest(
+                $this->pingUrl,
+                method: 'POST',
+                headers: [
+                    'Content-Type' => 'application/x-www-form-urlencoded',
+                    'User-Agent'   => 'FanUpdateRedux-InstallPing',
+                ],
+                body: http_build_query($fields),
+                timeoutSeconds: self::TIMEOUT_SECONDS,
+                connectTimeoutSeconds: self::TIMEOUT_SECONDS,
+            ));
+        } catch (HttpException $e) {
+            throw new \RuntimeException('Could not connect: ' . $e->getMessage(), 0, $e);
+        }
 
-        if ($status < 200 || $status >= 300) {
-            throw new \RuntimeException('Install ping failed with HTTP status ' . $status . '.');
+        if (!$response->isSuccess()) {
+            throw new \RuntimeException('Install ping failed with HTTP status ' . $response->status . '.');
         }
     }
 
@@ -206,77 +214,5 @@ class InstallPingService
 
         return substr($hex, 0, 8) . '-' . substr($hex, 8, 4) . '-' . substr($hex, 12, 4)
             . '-' . substr($hex, 16, 4) . '-' . substr($hex, 20, 12);
-    }
-
-    /**
-     * Default transport: cURL, else a stream-context POST (kept separate from
-     * the update code; see class docblock).
-     *
-     * @param array<string, string> $fields
-     * @throws \RuntimeException on a transport-level connection failure.
-     */
-    private function defaultTransport(string $url, array $fields): int
-    {
-        return function_exists('curl_init')
-            ? $this->sendViaCurl($url, $fields)
-            : $this->sendViaStream($url, $fields);
-    }
-
-    /** @param array<string, string> $fields */
-    private function sendViaCurl(string $url, array $fields): int
-    {
-        $ch = curl_init($url);
-        if ($ch === false) {
-            throw new \RuntimeException('Could not initialise a cURL handle.');
-        }
-
-        curl_setopt_array($ch, [
-            CURLOPT_POST           => true,
-            CURLOPT_POSTFIELDS     => http_build_query($fields),
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT        => self::TIMEOUT_SECONDS,
-            CURLOPT_CONNECTTIMEOUT => self::TIMEOUT_SECONDS,
-            CURLOPT_PROTOCOLS      => CURLPROTO_HTTPS,
-            CURLOPT_USERAGENT      => 'FanUpdateRedux-InstallPing',
-            CURLOPT_SSL_VERIFYPEER => true,
-            CURLOPT_SSL_VERIFYHOST => 2,
-        ]);
-
-        curl_exec($ch); // The response body is deliberately ignored.
-        $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $error  = curl_error($ch);
-
-        if ($status === 0) {
-            throw new \RuntimeException('Could not connect: ' . $error);
-        }
-
-        return $status;
-    }
-
-    /** @param array<string, string> $fields */
-    private function sendViaStream(string $url, array $fields): int
-    {
-        $context = stream_context_create([
-            'http' => [
-                'method'           => 'POST',
-                'header'           => "Content-Type: application/x-www-form-urlencoded\r\n"
-                    . 'User-Agent: FanUpdateRedux-InstallPing',
-                'content'          => http_build_query($fields),
-                'timeout'          => self::TIMEOUT_SECONDS,
-                'ignore_errors'    => true,
-                'protocol_version' => 1.1,
-            ],
-            'ssl' => [
-                'verify_peer'      => true,
-                'verify_peer_name' => true,
-            ],
-        ]);
-
-        $response = HttpStream::fetch($url, $context);
-        if ($response === null) {
-            throw new \RuntimeException('Could not connect to the install ping endpoint.');
-        }
-
-        return $response['status'];
     }
 }

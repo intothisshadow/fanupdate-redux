@@ -650,6 +650,7 @@ fanupdate/
 │   ├── FeedItem.php         # A single feed entry
 │   ├── FileHandler.php      # File names, sizes and MIME types
 │   ├── Parsedown.php        # Third-party Markdown renderer (release notes)
+│   ├── Http/                # The one outbound HTTP client (HTTPS-only, host allow-list, cURL or stream transport)
 │   ├── Repository/          # Data-access classes (one *RepositoryInterface + *Repository pair per admin domain, plus Update/Upgrade/Privacy)
 │   ├── Service/              # Business-logic classes: one *Service per admin domain, plus the Admin Update Manager's UpdateManager, DownloadManager, BackupManager, InstallManager, RollbackManager, SystemStatusChecker, UpgradeRunner, and the anonymous install ping's InstallPingService
 │   └── Update/               # Admin Update Manager value objects/provider: UpdateProviderInterface, GitHubUpdateProvider, ReleaseInfo, DownloadResult, BackupResult, InstallResult, RollbackResult, SystemStatusCheck, UpgradeResult

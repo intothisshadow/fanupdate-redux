@@ -9,21 +9,20 @@ declare(strict_types=1);
  * and returns a DownloadResult. acceptUploadedFile() does the same job for
  * an admin-uploaded ZIP; downstream code treats both identically.
  *
- * Pure PHP: cURL (streaming to disk, so memory stays flat) with a
- * stream-context fallback.
+ * Requests go through HttpClient, which streams to disk so memory stays flat.
  *
  * Security:
  *  - HTTPS only, for the initial URL and every redirect hop.
  *  - Every host must be in the caller's $allowedHosts allow-list (see
  *    UpdateProviderInterface::getAllowedDownloadHosts()), so a release
  *    payload can't redirect the download to an attacker's host.
- *  - Redirects are followed manually (up to MAX_REDIRECTS) so each hop's host
- *    is checked first.
+ *  - Redirects are followed by HttpClient (up to MAX_REDIRECTS), which checks
+ *    each hop's host first.
  *  - The file is validated (size, then ZIP integrity) before success is
  *    returned. Nothing here extracts or executes the archive.
  *
- * The network transport is an injectable callable so tests can fake it and
- * exercise the validation logic without real HTTP.
+ * The HTTP client is injectable so tests can fake it and exercise the
+ * validation logic without real HTTP.
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -31,26 +30,21 @@ declare(strict_types=1);
  * any later version.
  ******************************************************************************/
 
-require_once __DIR__ . '/../HttpStream.php';
+require_once __DIR__ . '/../Http/HttpClient.php';
 
 class DownloadManager
 {
     private const MAX_REDIRECTS   = 5;
     private const TIMEOUT_SECONDS = 300; // large archives on slow shared hosting
 
-    /** @var callable(string, string, array<int, string>): int */
-    private $transport;
+    private readonly HttpClientInterface $http;
 
-    /**
-     * @param string $tempDir Download directory; created on first use.
-     * @param null|callable(string, string, array<int, string>): int $transport
-     *        Test override for the network transport (defaults to cURL/stream).
-     */
+    /** @param string $tempDir Download directory; created on first use. */
     public function __construct(
         private readonly string $tempDir,
-        ?callable $transport = null,
+        ?HttpClientInterface $http = null,
     ) {
-        $this->transport = $transport ?? $this->defaultTransport(...);
+        $this->http = $http ?? new HttpClient();
     }
 
     /**
@@ -75,7 +69,7 @@ class DownloadManager
         $safeVersion = (string) preg_replace('/[^-_.0-9a-zA-Z]/', '', $release->version);
         $destPath    = $this->tempDir . '/release-' . $safeVersion . '-' . bin2hex(random_bytes(4)) . '.zip';
 
-        $bytesWritten = ($this->transport)($release->downloadUrl, $destPath, $allowedHosts);
+        $bytesWritten = $this->downloadToFile($release->downloadUrl, $destPath, $allowedHosts);
 
         if (!is_file($destPath) || $bytesWritten <= 0) {
             $this->cleanup($destPath);
@@ -226,134 +220,29 @@ class DownloadManager
     }
 
     /**
-     * Default transport: cURL, else a stream-context copy. Redirects are
-     * followed manually so each host is validated first.
-     *
      * @param array<int, string> $allowedHosts
+     * @return int Bytes written to $destPath.
+     * @throws \RuntimeException on a connection failure, a refused host or a non-2xx status.
      */
-    private function defaultTransport(string $url, string $destPath, array $allowedHosts): int
+    private function downloadToFile(string $url, string $destPath, array $allowedHosts): int
     {
-        return function_exists('curl_init')
-            ? $this->downloadViaCurl($url, $destPath, $allowedHosts)
-            : $this->downloadViaStream($url, $destPath, $allowedHosts);
-    }
-
-    /** @param array<int, string> $allowedHosts */
-    private function downloadViaCurl(string $url, string $destPath, array $allowedHosts): int
-    {
-        for ($redirect = 0; $redirect <= self::MAX_REDIRECTS; $redirect++) {
-            $this->assertHttpsAndAllowedHost($url, $allowedHosts);
-
-            $fh = fopen($destPath, 'wb');
-            if ($fh === false) {
-                throw new \RuntimeException('Could not open the destination file for writing.');
-            }
-
-            $ch = curl_init($url);
-            if ($ch === false) {
-                fclose($fh);
-                throw new \RuntimeException('Could not initialise a cURL handle.');
-            }
-
-            curl_setopt_array($ch, [
-                CURLOPT_FILE           => $fh,
-                CURLOPT_HEADER         => false,
-                CURLOPT_FOLLOWLOCATION => false,
-                CURLOPT_TIMEOUT        => self::TIMEOUT_SECONDS,
-                CURLOPT_CONNECTTIMEOUT => 15,
-                CURLOPT_PROTOCOLS      => CURLPROTO_HTTPS,
-                CURLOPT_USERAGENT      => 'FanUpdateRedux-Updater',
-                CURLOPT_SSL_VERIFYPEER => true,
-                CURLOPT_SSL_VERIFYHOST => 2,
-            ]);
-
-            $ok       = curl_exec($ch);
-            $status   = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            $location = curl_getinfo($ch, CURLINFO_REDIRECT_URL) ?: null;
-            $error    = curl_error($ch);
-            fclose($fh);
-
-            if ($ok === false) {
-                throw new \RuntimeException('Download failed: ' . $error);
-            }
-
-            if (in_array($status, [301, 302, 303, 307, 308], true)) {
-                if (!is_string($location)) {
-                    throw new \RuntimeException('Redirect response with no Location header.');
-                }
-                $url = $location;
-                continue;
-            }
-
-            if ($status < 200 || $status >= 300) {
-                throw new \RuntimeException('Download failed with HTTP status ' . $status . '.');
-            }
-
-            $size = filesize($destPath);
-
-            return $size !== false ? $size : 0;
+        try {
+            $response = $this->http->download(new HttpRequest(
+                $url,
+                headers: ['User-Agent' => 'FanUpdateRedux-Updater'],
+                timeoutSeconds: self::TIMEOUT_SECONDS,
+                connectTimeoutSeconds: 15,
+                maxRedirects: self::MAX_REDIRECTS,
+                allowedHosts: array_values($allowedHosts),
+            ), $destPath);
+        } catch (HttpException $e) {
+            throw new \RuntimeException('Download failed: ' . $e->getMessage(), 0, $e);
         }
 
-        throw new \RuntimeException('Too many redirects while downloading the release archive.');
-    }
-
-    /** @param array<int, string> $allowedHosts */
-    private function downloadViaStream(string $url, string $destPath, array $allowedHosts): int
-    {
-        for ($redirect = 0; $redirect <= self::MAX_REDIRECTS; $redirect++) {
-            $this->assertHttpsAndAllowedHost($url, $allowedHosts);
-
-            $context = stream_context_create([
-                'http' => [
-                    'method'          => 'GET',
-                    'timeout'         => self::TIMEOUT_SECONDS,
-                    'follow_location' => 0,
-                    'header'          => 'User-Agent: FanUpdateRedux-Updater',
-                    'ignore_errors'   => true,
-                ],
-                'ssl' => [
-                    'verify_peer'      => true,
-                    'verify_peer_name' => true,
-                ],
-            ]);
-
-            $in = @fopen($url, 'rb', false, $context);
-            if ($in === false) {
-                throw new \RuntimeException('Could not connect to download the release archive.');
-            }
-
-            $headers = HttpStream::headers($in);
-            $status  = HttpStream::status($headers);
-
-            if (in_array($status, [301, 302, 303, 307, 308], true)) {
-                $location = HttpStream::location($headers);
-                fclose($in);
-
-                if ($location === null) {
-                    throw new \RuntimeException('Redirect response with no Location header.');
-                }
-                $url = $location;
-                continue;
-            }
-
-            if ($status < 200 || $status >= 300) {
-                fclose($in);
-                throw new \RuntimeException('Download failed with HTTP status ' . $status . '.');
-            }
-
-            $out = fopen($destPath, 'wb');
-            if ($out === false) {
-                fclose($in);
-                throw new \RuntimeException('Could not open the destination file for writing.');
-            }
-
-            $bytes = stream_copy_to_stream($in, $out);
-            fclose($in);
-            fclose($out);
-
-            return $bytes !== false ? $bytes : 0;
+        if (!$response->isSuccess()) {
+            throw new \RuntimeException('Download failed with HTTP status ' . $response->status . '.');
         }
 
-        throw new \RuntimeException('Too many redirects while downloading the release archive.');
+        return $response->bytesWritten;
     }
 }

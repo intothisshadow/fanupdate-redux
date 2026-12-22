@@ -704,8 +704,12 @@ input[type="submit"].submit {
     border-color: var(--fu-success);
 }
 
+/* Re-state the background: the generic button:hover rule outranks .submit and would pair its hover background with this text. */
 .submit:hover,
+button.submit:hover,
 input[type="submit"].submit:hover {
+    background: var(--fu-success);
+    border-color: var(--fu-success);
     opacity: 0.88;
 }
 
@@ -1584,6 +1588,8 @@ div#fanupdate textarea {
     ul.subnav li.form form { width: 100%; }
     ul.subnav li.form input[type="text"] { flex: 1; min-width: 0; }
 
-    /* Wide data tables scroll within themselves rather than widening the page. */
-    table { display: block; max-width: 100%; overflow-x: auto; }
+    /* Tables fit the screen: cells wrap (long values such as IPv6 addresses break) instead of scrolling sideways. */
+    table { table-layout: auto; max-width: 100%; }
+    th, td { white-space: normal; overflow-wrap: anywhere; padding-right: 8px; }
+    td.form { width: auto; white-space: normal; }
 }

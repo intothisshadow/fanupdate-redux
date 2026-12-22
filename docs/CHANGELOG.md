@@ -5,7 +5,7 @@ All notable changes to this project are documented here.
 
 ---
 
-## [Unreleased]
+## [Redux 2.10.0] — December 22, 2026 — PHP 8.2 Dropped, One HTTP Client & Safer Comments
 
 ### Security
 

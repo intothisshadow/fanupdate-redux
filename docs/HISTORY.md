@@ -6,6 +6,576 @@ each change, and `PHP Test Suite/TEST_LOG.md` for verified test runs.
 
 ---
 
+## [Redux 2.10.0] — December 22, 2026 — PHP 8.2 Dropped, One HTTP Client & Safer Comments
+
+## FP-36. Admin Update Manager: Email Notifications
+
+**Status:** Complete — shipped in Redux 2.10.0
+
+### Background
+
+Remaining items from the Admin Update Manager's original "Future
+Enhancements" wishlist (the update-check/download/backup/install/rollback
+pipeline itself is complete — see `docs/HISTORY.md`'s "Redux 2.2.0"/"Redux
+2.3.0" entries). "Automatic background update checks" — also on the
+original list — is already implemented
+(`UpdateManager::runAutomaticCheckIfDue()`, called from `admin/index.php`'s
+Dashboard load on every page view) and isn't repeated here.
+
+### Approach
+
+- [x] Email notifications: opt-in setting under Update settings; one email per new version to the administrator address (`UpdateEmailNotifier`, `UpdateManager::notifyIfNewRelease()`). The other wishlist items (automatic updates, delta updates, webhooks, update scheduling) were declined — see `DECISIONS.md`.
+
+### Testing
+
+- [x] `UpdateEmailNotificationTest` covers message content, address/header-injection safety, once-per-version gating, retry after a failed send, and the default-off setting.
+
+------
+
+## FP-47. Typed Pagination: Replace `ExecutePaginate()` with `paginate(): PaginatedResult` (Redux 3.0)
+
+**Status:** Complete — shipped in Redux 2.10.0
+
+Implemented 2026-12-02: `class/PaginatedResult.php`, `class/PaginationRenderer.php`, `SqlConnection::paginate()`, and `fu_request_page()` / `fu_request_show_all()` / `fu_pagination_links()` in `functions.php`; documented in `docs/DATABASE.md`. A page past the end is clamped to the last page. Deferred to Redux 3.0 on purpose: this redesigns part of `SqlConnection`'s public
+API and breaks every caller, so it is not a quick fix. Also recorded in `V3.md`.
+
+### Background
+
+`SqlConnection::ExecutePaginate(string $Sql, int $max_results, array $params): void`
+works by side effect: it reads `$_GET['p']`/`$_GET['nopage']`, stores the page,
+total and per-page count on the shared `SqlConnection` singleton, runs the `LIMIT`
+query, and callers then pull rows with `ReadRecordPaginate()` and read the totals
+back from the singleton to render page links. Consequences:
+
+- Only one paginated result can be live at a time; a second `ExecutePaginate()`
+  (or any other `Execute()`) on the same connection overwrites the first.
+- Repositories can't return what they fetched — `BlogRepository::search()`,
+  `CommentRepository`, and `MediaRepository::listPage()` return `void` and the
+  page/admin script has to know to read the rows back from `$fu->db`, which
+  couples every caller to the singleton (see the `FanUpdate::instance()` /
+  `SqlConnection::instance()` note in `TODO-security.md`).
+- The request (`$_GET`) is read inside the database class, so pagination can't be
+  unit-tested without superglobals.
+
+Current callers: `BlogRepository`, `CommentRepository`, `MediaRepository`,
+`FanUpdate` (public entry listing), and the row-reading loops in `admin/blog.php`,
+`admin/comment.php`, and `admin/media.php` (two).
+
+### Goal
+
+A pure, typed API: `paginate(string $sql, int $perPage, int $page, array $params = []): PaginatedResult`,
+where `PaginatedResult` is an immutable value object holding the rows, current page,
+per-page count, total, and page count. The page number is passed in by the caller
+(read from `$_GET` at the edge, in the page script), not read inside `SqlConnection`.
+
+### Approach
+
+- [x] Add `PaginatedResult` (readonly value object: `rows`, `page`, `perPage`, `total`,
+  `pageCount`, plus `hasPrevious()`/`hasNext()`).
+- [x] Add `SqlConnection::paginate()` reusing the existing `COUNT(*)` subquery logic
+  (ORDER BY stripped, GROUP BY safe) and the `nopage` "show all" behaviour as an
+  explicit argument.
+- [x] Clamp out-of-range and non-positive page numbers instead of querying a negative
+  `LIMIT` offset.
+- [x] Change the repository interfaces (`BlogRepositoryInterface`,
+  `CommentRepositoryInterface`, `MediaRepositoryInterface`) to return
+  `PaginatedResult`, and update their services.
+- [x] Update `FanUpdate`'s public listing and the admin pages (`blog.php`,
+  `comment.php`, `media.php`) to iterate `$result->rows` and render page links from
+  the value object.
+- [x] Remove `ExecutePaginate()`, `ReadRecordPaginate()`, and the pagination state
+  properties from `SqlConnection` once nothing references them.
+
+### Testing
+
+- [x] Unit tests for `PaginatedResult` and `paginate()` (first/middle/last/out-of-range
+  page, `perPage` larger than the total, empty result, GROUP BY query, show-all).
+- [x] Update the repository/service tests that currently assert `ExecutePaginate()`
+  calls.
+- [x] Live-verify entry list, comment list, and Media gallery pagination (including a
+  page past the end) on the dev install, and that public blog paging is unchanged.
+
+**Compatibility note:** breaks any third-party code or custom page that calls
+`ExecutePaginate()`/`ReadRecordPaginate()` directly, which is why this belongs in a
+major version with a CHANGELOG "Breaking changes" entry.
+
+------
+
+## FP-51. PHP 8.5 Deprecation: `PDO::MYSQL_ATTR_USE_BUFFERED_QUERY` in `SqlConnection`
+
+**Status:** Complete — shipped in Redux 2.10.0
+
+Code shipped in Redux 2.9.0 (completed items are in `docs/HISTORY.md`). Reported 2026-11-13 from the live site (PHP 8.5): Admin → Logs → Errors shows `Constant PDO::MYSQL_ATTR_USE_BUFFERED_QUERY is deprecated since 8.5, use Pdo\Mysql::ATTR_USE_BUFFERED_QUERY instead` at `class/SqlConnection.php:145`, repeated on every database connection (108 entries stored at the time of the report).
+
+### Background
+
+PHP 8.5 deprecates the driver-specific `PDO::MYSQL_ATTR_*` constants in favour of the `Pdo\Mysql` class constants. `Pdo\Mysql` only exists from PHP 8.4, and this project must still run cleanly on 8.2 and 8.3, so the constant can't simply be swapped. The deprecation fires when the constant is *evaluated*, so the version choice has to be made before the constant is referenced.
+
+### Testing
+
+- [x] Live-verify on the dev install: PHP 8.6-FPM, fixed `SqlConnection.php` deployed, no deprecation entries in Admin → Logs → Errors after many connections (checked 2026-12-02).
+- [x] After deploying, clear the Errors log on the live site (PHP 8.5) and confirm no new entries (checked 2026-12-09: error reporting includes `E_DEPRECATED`, web SAPI on 8.5, less-common pages exercised, no deprecation entries).
+
+------
+
+## FP-63. The `ajax_comments` Option Has No Effect
+
+**Status:** Complete — shipped in Redux 2.10.0
+
+### Background
+
+Found 2026-12-01 while fixing FP-59. The option is seeded by `install.php` ("Use ajax commenting? Turn off if you have problems.") and shown as a toggle under Admin → Options, but nothing reads it: the comment form always loads `fanupdate-comment-submit.js`.
+
+### Goal
+
+Turning the option off makes the comment form submit as a normal page request.
+
+### Approach
+
+- [x] Load the AJAX comment script only when `ajax_comments` is on, treating a missing option as on (`FanUpdate::usesAjaxComments()`).
+- [x] Add a `docs/CHANGELOG.md` entry, and check the README (no README mention to change).
+
+### Testing
+
+- [x] Regression test (`AjaxCommentsOptionTest`) for the option on, off and missing, plus a check that the script tag is conditional in the form markup.
+- [x] Live-verify on the dev install with the option off (script tag gone and form still present with the option off; back with it on; option restored to on).
+
+------
+
+## FP-64. Node.js Tests Skipped in the Docker Test Matrix
+
+**Status:** Complete — shipped in Redux 2.10.0
+
+### Background
+
+Found 2026-12-01. The test images in `PHP Test Suite/docker/Dockerfile.test` have no Node.js, so the four `AjaxCommentSubmitTest` cases that run the comment script are skipped on every PHP version and run only on the host.
+
+### Goal
+
+The matrix runs the comment script tests too.
+
+### Approach
+
+- [x] Install Node.js in the test images.
+
+### Testing
+
+- [x] Run the full matrix: no Node.js skips on any version (1 skip left on each: the root-permissions case).
+
+------
+
+## FP-72. Public Search: SQL Errors Shown to Visitors and `?q[]=` Crash
+
+**Status:** Complete — shipped in Redux 2.10.0
+
+### Background
+
+Found 2026-12-02 while checking the dev Errors log. A search made only of boolean-mode operators (`+`, `a +`) reached `MATCH ... AGAINST (? IN BOOLEAN MODE)` as typed, so MySQL raised a syntax error and the page printed the raw error and query to the visitor. `?q[]=x` made the search term an array and `htmlspecialchars()` threw a `TypeError` (HTTP 500).
+
+### Approach
+
+- [x] `fu_fulltext_search_term()` in `functions.php`: letters, numbers, underscores and apostrophes only; non-string input gives an empty term.
+- [x] `show-blog.php`, `show-cat.php` and `admin/blog.php` use it; an empty term on the public pages matches nothing (`AND 1 = 0`).
+- [x] `docs/CHANGELOG.md` entry; README has no search section to change.
+
+### Testing
+
+- [x] `FulltextSearchTermTest`; live-verified on the dev install (no warnings, no 500, no new Errors log entries).
+
+------
+
+## FP-73. Error Log: Collapse Repeated Errors
+
+**Status:** Complete — shipped in Redux 2.10.0
+
+### Background
+
+Raised 2026-12-02 after the FP-72 search errors: the error log rotates at 512 KB, so one error repeated by many visitors (the 108 PHP 8.5 deprecation entries from FP-51 are the example) could push every other entry out of the file.
+
+### Approach
+
+- [x] `ErrorLogService::record()` merges an error identical to the previous one (level, message, file, line) into that entry: `count` goes up and `time` moves to the latest occurrence. The merge happens under the same file lock as the append. Only consecutive repeats merge.
+- [x] The Errors tab shows "repeated N times" next to the message.
+- [x] `docs/CHANGELOG.md` entry; README only mentions the viewer in general terms.
+
+### Testing
+
+- [x] `ErrorLogServiceTest` cases for merging, differing and interleaved errors, earlier entries left intact, a maximum-size entry, a malformed last line, and a 500-repeat flood staying under 1 KB; live-verified on the dev install as `www-data` (three requests became one entry).
+
+------
+
+## FP-74. Psalm Taint Analysis (Pilot)
+
+**Status:** Complete — shipped in Redux 2.10.0
+
+### Background
+
+Proposed 2026-12-02. PHPStan (level 6) finds type and compatibility problems but does not follow user input to the places it can do harm. Psalm's taint analysis does: it tracks values from sources (`$_GET`, `$_POST`, `$_COOKIE`, `$_FILES`) to sinks (`echo`, `PDO` queries, `include`, file functions) and reports any path that skips a recognised escaper. That backs up the "escape all output / prepared statements everywhere" rules in `CLAUDE.md` mechanically, and would catch an escaper dropped during the legacy-to-typed refactors (FP-47, FP-48).
+
+Psalm 7.15 (November 2026) adds checks that fit this codebase: it reads PDO queries so a value stored by an INSERT/UPDATE and echoed from a later SELECT is reported as stored XSS (comments and entries are exactly this), it checks that an escaper matches its context (for example `htmlspecialchars()` in an unquoted attribute), and it reports unvalidated `Location` redirects (relevant to `fu_safe_return_url()`).
+
+This is a pilot on FanUpdate Redux only. If it finds real bugs, the same setup is rolled out to the other projects (separate tickets there). If the output is mostly noise after annotation, stop and record the decision in `DECISIONS.md`.
+
+### Goal
+
+A repeatable `composer taint` run in `PHP Test Suite/` that reports only new taint findings, with this project's own escape helpers and query wrapper annotated so results are trustworthy.
+
+### Approach
+
+- [x] Install Psalm 7.15 or later (7.14 completed PHP 8.6 support, per the 7.15 release article), and confirm `composer install` and a taint run work on each PHP version in the matrix (8.2–8.6) in the Docker images; the article states no runtime support for 8.2–8.5, so check those instead of assuming. Set `phpVersion` in `psalm.xml` to 8.2 so Psalm flags anything newer than the project's floor.
+- [x] Add `vimeo/psalm` to `require-dev` in `PHP Test Suite/composer.json`, with a `psalm.xml` beside `phpstan.neon` (same `paths` and `excludePaths`, including `class/Parsedown.php`). Nothing is added inside `fanupdate-redux/` besides annotations.
+- [x] Add `composer taint` (`psalm --taint-analysis`) and `composer taint-baseline` scripts, mirroring `stan` and `stan-baseline`. Taint analysis stays out of the default `composer test` run.
+- [x] Annotate the project's own security boundaries so Psalm knows them: `clean_input()` and the HTML-escaping used for output (`@psalm-taint-escape html` / `sql` as appropriate), `fu_safe_return_url()`, `fu_fulltext_search_term()`, `fu_local_path()`, and the `SqlConnection` methods `query()`, `fetch()`, `fetchAll()`, `fetchColumn()`, `paginate()` (`@psalm-taint-sink sql` on the SQL-string parameter only, never on bound `$params`).
+- [x] Run it, triage every finding as a real bug, a missing annotation, or a false positive. Fix real bugs in this ticket or open a ticket per bug (security-sensitive ones go in `TODO-security.md`); suppress false positives with a comment saying why.
+- [x] Generate the baseline for anything deliberately left, so only new findings fail.
+
+*Implementation notes (2026-12-04):*
+
+- *Psalm 7.27.0 installed. It needs PHP 8.2.27 or later on the 8.2 line, so `config.platform.php` went from `8.2` to `8.2.27`.*
+- *`psalm.xml` also analyses the root PHP files, which `phpstan.neon` leaves out: public input arrives there.*
+- *Annotations differ from the list above where it would have overstated safety: `clean_input()` is not an SQL or quote escaper; `fu_local_path()` is only a header escape, since an absolute URL passes through it. HTML escaping is plain `htmlspecialchars()`, which Psalm already knows. The legacy `SqlConnection` methods are annotated too, plus `FanUpdate::getOpt()` for SQL identifiers.*
+- *One real bug fixed (admin SQL injection via `collective_table`); recorded in `TODO-security.md`.*
+- *Clear one-off false positives are suppressed inline; the other 590 findings are in `psalm-baseline.xml`, triaged by group rather than one by one (table in `TESTING.md`).*
+- *Pilot verdict: worth keeping, but noisy for stored XSS because table names are built at run time. Rolling it out to other projects is not yet ticketed.*
+
+### Testing
+
+- [x] Add a deliberately tainted fixture (unescaped `$_GET` echoed, `$_GET` concatenated into SQL) outside `fanupdate-redux/` and confirm `composer taint` reports both, proving the sources and sinks are wired up.
+- [x] Run the full PHPUnit suite and `composer stan` to confirm the annotations changed nothing at runtime or in PHPStan's result.
+- [x] Document how to run it and what to do with a finding in `TESTING.md` (internal tooling: not in `docs/CHANGELOG.md` or any README, per `CLAUDE.md`).
+
+------
+
+## FP-75. Separate Config-File Settings from Editable Options
+
+**Status:** Complete — shipped in Redux 2.10.0
+
+### Background
+
+Found during FP-74. `FanUpdate` keeps database options and the settings from `blog-config.php` (table names, database credentials) in one untyped array, so an option row could replace a table name. FP-74 closed that with `FanUpdate::isConfigFileOnly()` and name validation for `collective_table`; the shared array is still the cause. `SchemaMigrator` also takes 14 constructor arguments, mostly table names, and is built in both `functions.php` and `install.php`.
+
+### Goal
+
+Config-file values live in a readonly, typed object that nothing from the database or a request can change. Editable options stay separate.
+
+### Approach
+
+- [x] Add a readonly value object for the config-file values, validating table names (`CollectiveColumns::isValidTableName()`) when it is built. Done 2026-12-22: `class/Service/ConfigFile.php` (`final readonly`); a set but invalid table name throws `InvalidArgumentException` naming the setting.
+- [x] Read table names and database settings from it, keeping `getOpt()` working for callers not yet moved. Existing `blog-config.php` files must work unchanged. `getOpt()` serves these keys from the object, `addOpt()` ignores them, and the constructor strips them from `_cfg`. Side fix: a database password of `yes`/`no`/`y`/`n` is no longer turned into a boolean.
+- [x] Keep `collective_table` as the one table name that can be set in the admin, still validated after loading. It stays in `_cfg`; `resolveCollectiveScriptConfig()` falls back to the object's value when the stored one is unusable.
+- [x] Pass the object to `SchemaMigrator` in place of the individual table-name arguments. The constructor is now `(db, ConfigFile, collectiveTable, colSubj, collectiveScriptConfigured)`, down from 14 arguments; the two call sites (`functions.php`, `install.php`) are updated.
+- [x] Remove `isConfigFileOnly()` and any Psalm annotations or baseline entries that are no longer needed. `isConfigFileOnly()` is gone; the `getOpt()` taint annotations stay because they are still true (and now enforced), and no baseline entry referred to it.
+
+### Testing
+
+- [x] Unit tests for the value object (valid and invalid names) and a regression test that an option row cannot replace a config-file value. `Unit/Service/ConfigFileTest.php` (14 tests) and `Unit/FanUpdateConfigFileTest.php` (6 tests); `SchemaMigratorTest` and four other tests (plus the `RunsCommentScript` stub) that set table names with `addOpt()` were moved to the new object.
+- [x] Run PHPUnit, `composer stan`, `composer taint` and the Docker matrix, and live-verify on the dev install in standalone and collective-script modes. Live (2026-12-22): public pages, feeds and 10 admin pages load without errors in standalone and in Enthusiast mode (`enthusiast_preview.owned`); with `blog_table`, `options_table` and `dbname` rows planted in the options table the site still showed all entries; the temporary rows and option changes were reverted. Docker matrix: see `TEST_LOG.md`.
+
+------
+
+## FP-76. One Injectable HTTP Client for All Outbound Requests
+
+**Status:** Complete — shipped in Redux 2.10.0
+
+Implemented 2026-12-22: `class/Http/` (`HttpClient` policy layer over `CurlHttpTransport` / `StreamHttpTransport`, typed `HttpRequest` / `HttpResponse`, `HttpException`); `class/HttpStream.php` removed. The install ping decision: it still has its own repository, settings and endpoint and does not depend on the updater, but it now shares the neutral HTTP client. The news feed no longer follows redirects on the stream fallback (matching the cURL path).
+
+### Background
+
+`DownloadManager`, `GitHubUpdateProvider`, `NewsFeedFetcher` and `InstallPingService` each build their own requests, with a cURL path and a stream-wrapper path. Both PHP 8.5 deprecations (`curl_close()`, `$http_response_header`) had to be fixed across them. `class/HttpStream.php` only shares the stream-side response handling.
+
+The header of `InstallPingService` (and a comment in `version.php`) says the install ping deliberately has its own transport and shares no handlers with the updater. It already uses `HttpStream`.
+
+### Goal
+
+One client with a typed response handles TLS verification, timeouts, redirects and the cURL/stream choice.
+
+### Approach
+
+- [x] Decide whether the install ping's independence rule still applies. If it does, leave `InstallPingService` out; either way make its header and the `version.php` comment match the code.
+- [x] Add a client interface and typed response that cover GET, POST, streaming to a file, and per-hop host allow-listing for redirects.
+- [x] Move the services onto it one at a time, keeping their injectable test transports or replacing them with a fake client, with no change in HTTPS-only or allow-list behaviour.
+- [x] Remove `HttpStream` if the client absorbs it, and re-triage the SSRF and file entries in `psalm-baseline.xml`.
+
+### Testing
+
+- [x] Unit tests for both transports against a local server: status, body, redirects, refused hosts, timeouts and connection failure.
+- [x] Live-verify the update check, a download, the news feed and the install ping on the dev install.
+
+------
+
+## FP-77. Typed Request Input in Place of `clean_input()`
+
+**Status:** Complete — shipped in Redux 2.10.0
+
+Implemented 2026-12-22: `class/Service/RequestInput.php` (`text`, `markup`, `int`, `textList`, `markupList`); `clean_input()` and `clean_walk()` removed. The legacy login-password fallback keeps its own inline copy of the old filter, because older installs hashed passwords that way. Backslashes are no longer stripped from input, and an empty username on Admin → Account now reports "cannot be empty" (the old order made that message unreachable).
+
+### Background
+
+`clean_input()` strips tags but is not an output escaper (quotes survive), and it cleans array values but not keys. Its name suggests more safety than it gives. About 50 lines call or mention it, across the admin pages, `install.php`, `process.php`, `reset-password.php` and `FanUpdate`.
+
+### Goal
+
+Request values are read through helpers that return a declared type, and escaping happens at output.
+
+### Approach
+
+- [x] Audit each call: expected type, where the value ends up, and whether any stored data or output relies on tags being stripped.
+- [x] Add typed readers (string, int, bool, list) that reject unexpected shapes, including arrays where a string is expected.
+- [x] Move callers over in small groups, confirming each output path escapes before removing tag stripping there.
+- [x] Remove `clean_input()` once nothing calls it, with its Psalm annotation and fixture lines.
+
+### Testing
+
+- [x] Unit tests for the readers, including array-for-string input, hostile keys and values containing quotes and tags.
+- [x] `composer taint` shows no new findings, and the admin forms and public comment form are live-verified on the dev install.
+
+**Compatibility note:** can change what is stored when input contains tags or backslashes; any visible change needs a CHANGELOG entry.
+
+------
+
+## FP-78. Typed Results for Update State and Schema Migration
+
+**Status:** Complete — shipped in Redux 2.10.0
+
+Implemented 2026-12-22: `UpdateCheckStatus` (enum), `UpdateStatusSummary` (readonly, built by `fromState()`), and `MigrationResult` (readonly) in `class/Service/`. The stored update-state JSON is unchanged: it is converted in `UpdateStatusSummary::fromState()`, which reads each field defensively (unknown status becomes "never", non-scalar values become null). `lastInstall` and `lastRollback` stay arrays. `install.php`'s schema loop is covered by unit tests but was not run live (the dev database has nothing pending).
+
+### Background
+
+`UpdateManager` passes update state and status summaries around as arrays, and `SchemaMigrator` returns `array{table, ok, message}` results described only in docblocks.
+
+### Goal
+
+Small readonly classes and a status enum that PHPStan can check, with the stored data unchanged.
+
+### Approach
+
+- [x] Add a status enum (never checked, ok, error) and readonly classes for the status summary and a migration result.
+- [x] Convert to and from the stored JSON at the repository boundary, so state saved by earlier versions still loads.
+- [x] Update the callers in `admin/`, `functions.php` and `install.php`.
+
+### Testing
+
+- [x] Unit tests for loading old and incomplete stored state.
+- [x] Update the existing `UpdateManager` and `SchemaMigrator` tests, and live-verify Admin → Updates on the dev install.
+
+------
+
+## FP-79. Static Analysis: Clear the PHPStan Baseline and Analyse `functions.php`
+
+**Status:** Complete — shipped in Redux 2.10.0
+
+### Background
+
+`composer stan` is clean, but 30 findings are still baselined, all in older classes: `FanUpdate` (9), `FeedWriter` (7), `FeedItem` (4), `FanUpdate_Post` (4), `SqlConnection` (2), `FileHandler` (2), `FanUpdate_Comment` (2). `functions.php` (about 1,000 lines) is only scanned for symbols, not analysed. FP-48 and FP-75 will rewrite some of this code.
+
+### Goal
+
+An empty baseline, with `functions.php` held to the same level.
+
+### Approach
+
+- [x] Add the missing types class by class, removing each baseline entry as it is fixed. Done 2026-12-22: array shapes added in docblocks for all 30 findings in `FanUpdate`, `FanUpdate_Post`, `FanUpdate_Comment`, `FeedItem`, `FeedWriter`, `FileHandler` and `SqlConnection`; `phpstan-baseline.neon` is now empty. The sharper types also let Psalm drop 8 stale taint baseline entries.
+- [x] Add `functions.php` to the analysed paths and fix what it reports, baselining only the `wpautop()` pipeline if FP-48 is still open. Done 2026-12-22: `phpstan.neon` analyses it (100 files) and it reports nothing at level 6, so no baseline entries were needed; the old `scanFiles` entry is gone.
+- [x] Give the PHPStan run in the Docker images enough memory (`--memory-limit=1G`); at 128M it crashes before reporting. Done 2026-12-22: the `stan` and `stan-baseline` composer scripts pass `--memory-limit=1G`; `composer stan` completes in the 8.3 image.
+
+### Testing
+
+- [x] Add regression tests for any real bug found on the way. No bug turned up: only docblocks changed, so no runtime behaviour moved.
+- [x] Run PHPUnit, `composer stan` and the Docker matrix. Host PHPUnit, `composer stan` (empty baseline), `composer taint` and the self-test are clean; Docker 8.3–8.6 passes (1188 tests, 1 skipped) and `composer stan` completes in the 8.3 image.
+
+------
+
+## FP-80. Comments: Approve Button and Bulk Approve/Delete on the Pending Page
+
+**Status:** Complete — shipped in Redux 2.10.0
+
+Requested 2026-12-22.
+
+### Background
+
+On **Admin → Comments → Pending** the only row actions are Edit and Delete. Approving a comment means opening it, changing the status field and saving, which is slow when several are waiting. `approved` holds `0` for pending, `1` (any value above 0) for approved and `2` for spam (`CommentRepository::search()`). Entries already have a checkbox column with bulk delete behind a server-side confirmation view (`admin/blog.php`, actions `bulk-delete` and `bulk-delete-confirmed`); the Comments list has none.
+
+### Goal
+
+Approve a pending comment in one click, and approve or delete several at once from the list, with no JavaScript required.
+
+### Approach
+
+- [x] Add `CommentRepositoryInterface::setApproved(array $ids, int $status): int` (one prepared `UPDATE ... WHERE comment_id IN (...)`, returning the rows changed) and `CommentService::approveComments()`; no full edit round trip.
+- [x] Add a per-row **Approve** button (a CSRF-protected POST, not a GET link) on the Pending page. Show it on the Spam page too as "Not spam", since it is the same status change.
+- [x] Add a checkbox column and a select-all box to the Comments list (reuse the `cell-select` card style so it works on phones), with **Approve selected** and **Delete selected** buttons.
+- [x] Bulk delete goes through the same confirmation view as entries (`bulk-delete` then `bulk-delete-confirmed`); bulk approve needs no confirmation but reports the count.
+- [x] Validate bulk ids as in `admin/blog.php` (positive ints, unique, none selected shows an error); ignore ids that no longer exist.
+- [x] Log each action with `LogService::COMMENT_CHANGED` ("Approved N comments", "Deleted N comments").
+- [x] Mobile layout: **Approve** joins View/Edit/Delete in the card's button row, in both themes.
+
+### Testing
+
+- [x] Unit tests: `CommentRepository::setApproved()` (query shape, empty id list does nothing), `CommentService::approveComments()`.
+- [x] Live-verify single approve, bulk approve, bulk delete, and an empty selection, on the dev install, with JavaScript on. Not run: JavaScript off (the actions are plain form posts, so none depends on it) and a stale id (the repository ignores ids that no longer exist; covered only by the query shape in the unit tests).
+- [x] Run targeted tests, `composer stan`, `composer taint`.
+
+**Compatibility note:** no change to stored data or the public comment form; comments approved this way behave exactly like ones approved from the edit page (the comment count and feeds pick them up the same way).
+
+------
+
+## FP-65. Comment Feed Publishes Commenter Email Addresses
+
+**Status:** Complete — shipped in Redux 2.10.0
+
+### Background
+
+Found 2026-12-01 during the FP-62 review, by reading the code (the dev database has no approved comments to show it). `rss-comments.php` passes `$cmt->getEmail()` to `FeedItem::setAuthor()`, which writes the address into each item's public `<author>` element.
+
+The same script does not check the entry's visibility: neither the per-entry feed nor the site-wide feed filters on `is_public` or `added`, so comments on drafts or future-dated entries would be listed, and the per-entry feed puts the entry's title in the channel. An unknown `?id=` returns a 200 feed with an empty title.
+
+### Goal
+
+The comment feed never contains a commenter's email address, and exposes nothing about entries the public blog hides.
+
+### Approach
+
+- [x] Publish the commenter's name without the email address, keeping the feed valid RSS.
+- [x] Limit both feeds to comments on public entries dated no later than now, and do not name a hidden entry.
+- [x] Return a sensible response for a missing or unknown entry ID.
+- [x] Add a `docs/CHANGELOG.md` entry.
+
+### Testing
+
+- [x] Regression tests for the email address, hidden entries and an unknown ID.
+- [x] Live-verify on the dev install without leaving test comments in the dev database.
+
+------
+
+## FP-66. Database Errors and Malformed Searches Shown to Visitors
+
+**Status:** Complete — shipped in Redux 2.10.0
+
+Implemented 2026-12-02: `myErrorHandler()` in `functions.php` swaps the text of errors raised by `SqlConnection.php` for a generic message (once per request) after logging the full text; `install.php` opts out with `FU_SHOW_ERROR_DETAILS`. The two search items were already done by FP-72.
+
+### Background
+
+Found 2026-12-01 during the FP-62 review. A failed query prints the database server's message and the full SQL on the public page: `SqlConnection::Execute()` passes both to `trigger_error()`, and `myErrorHandler()` echoes them (HTML-escaped since FP-62). Reproduced on the dev install with an invalid boolean-mode search (`show-blog.php?q=%2B%2B%2B(((`). By the code, a failed connection (`E_USER_ERROR` in `SqlConnection::Connect()`) shows the server's message the same way.
+
+A search sent as an array (`show-blog.php?q[]=x`) returns HTTP 500 with a `TypeError` from `htmlspecialchars()`. `show-cat.php` handles `q` the same way.
+
+### Goal
+
+Visitors see only a generic error message. Details still reach Admin → Logs → Errors.
+
+### Approach
+
+- [x] Show a generic message for database errors, keeping the details in the error log and install/upgrade troubleshooting usable.
+- [x] Treat an invalid boolean-mode search as a search with no results.
+- [x] Ignore a non-string `q` in `show-blog.php` and `show-cat.php`.
+- [x] Add a `docs/CHANGELOG.md` entry, and update `docs/TROUBLESHOOTING.md` if it relies on the on-screen messages.
+
+### Testing
+
+- [x] Regression tests for query errors, connection errors and both malformed searches.
+- [x] Live-verify on the dev install.
+
+------
+
+## FP-68. Login Cookie Stays Valid After Logout
+
+**Status:** Complete — shipped in Redux 2.10.0
+
+### Background
+
+Found 2026-12-01 by reading the code; not tested. The auth token is an HMAC of the username keyed with the stored password hash (`FanUpdate::login()`, `isLoggedIn()`). It carries no expiry or session identifier and logout only clears the browser's cookie, so a copied cookie keeps working until the username or password changes.
+
+### Goal
+
+A login token expires, and logging out invalidates it on the server.
+
+### Approach
+
+- [x] Give tokens a server-checked expiry and a way to revoke them on logout and password change, keeping "Remember?" working.
+- [x] Add a `docs/CHANGELOG.md` entry, noting that admins have to log in again.
+
+### Testing
+
+- [x] Regression tests for an expired token, a token reused after logout and a password change.
+- [x] Live-verify login, "Remember?" and logout on the dev install.
+
+------
+
+## FP-69. Login Alters Passwords and Can Reveal the Username
+
+**Status:** Complete — shipped in Redux 2.10.0
+
+### Background
+
+Found 2026-12-01 by reading the code; not tested. `FanUpdate::login()` and `install.php` pass the password through `clean_input()` (strips tags and backslashes, trims spaces), while `admin/account.php` and `reset-password.php` hash it unchanged. A password containing such characters, set through Account or the reset page, would then fail at login.
+
+`login()` also runs `password_verify()` only when the username matches, so response time could reveal the username.
+
+### Goal
+
+Passwords are hashed and checked exactly as typed everywhere, and a wrong username takes as long as a wrong password.
+
+### Approach
+
+- [x] Use the password unchanged in login and install, without locking out accounts whose stored hash came from the cleaned value.
+- [x] Run the password check whether or not the username matches.
+- [x] Add a `docs/CHANGELOG.md` entry.
+
+### Testing
+
+- [x] Regression tests for passwords containing `<`, backslashes and surrounding spaces, including an existing install-created hash.
+- [x] Live-verify login on the dev install.
+
+------
+
+## FP-70. Updates Without a Published Checksum Can Be Installed
+
+**Status:** Complete — shipped in Redux 2.10.0
+
+### Background
+
+Found 2026-12-01 by reading the code. `DownloadManager` refuses a checksum mismatch, but a release with no published checksum is accepted and can be installed; the Updates page only notes that none was published.
+
+### Goal
+
+An unverified download is never installed without the admin knowingly choosing to.
+
+### Approach
+
+- [x] Decide whether to refuse such releases or require an explicit confirmation, and implement it. Manual ZIP upload has no published checksum to check.
+- [x] Add a `docs/CHANGELOG.md` entry and update the README if the update steps change.
+
+### Testing
+
+- [x] Regression tests for a release without a checksum.
+- [x] Live-verify the Updates page on the dev install.
+
+------
+
+## FP-71. Admin Pages Send No Security Headers
+
+**Status:** Complete — shipped in Redux 2.10.0
+
+### Background
+
+Found 2026-12-01: a search of the PHP and `.htaccess` files found no `X-Frame-Options` or `Content-Security-Policy` headers set by the app. The web server may add them; this has not been checked.
+
+### Goal
+
+Admin pages cannot be framed by other sites and send sensible default security headers.
+
+### Approach
+
+- [x] Send framing, content-type and Content Security Policy headers on admin, install and reset pages, leaving pages embedded in the site owner's own site alone.
+- [x] Add a `docs/CHANGELOG.md` entry.
+
+### Testing
+
+- [x] Tests for the headers.
+- [x] Live-verify that the admin, editor and lightbox still work on the dev install.
+
+---
+
 ## [Redux 2.9.0] — December 1, 2026 — Security Fixes, PHP 8.6 & Tabbed Updates
 
 ## FP-67. Anyone Can Reset the Admin Password Through `reset-password.php`

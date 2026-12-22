@@ -315,7 +315,7 @@ $fu->getHeader('Dashboard');
             while ($row = $fu->db->ReadRecord()) {
                 $cmt = new FanUpdate_Comment($row, $fu, $fu->getOpt('blog_page'));
                 echo '<li>'
-                    . $cmt->getGravatar(32) . ' '
+                    . $cmt->getGravatar(32, '') . ' '
                     . $cmt->getDateFormatted()
                     . ' on <a href="' . htmlspecialchars($cmt->getLinkUrl(), ENT_QUOTES, 'UTF-8') . '">'
                     . htmlspecialchars((string) $row['title'], ENT_QUOTES, 'UTF-8')
@@ -369,7 +369,7 @@ $fu->getHeader('Dashboard');
             while ($row = $fu->db->ReadRecord()) {
                 $cmt = new FanUpdate_Comment($row, $fu, $fu->getOpt('blog_page'));
                 echo '<li>'
-                    . $cmt->getGravatar(32) . ' '
+                    . $cmt->getGravatar(32, '') . ' '
                     . $cmt->getCommenterLink()
                     . '<br><span class="hint small">'
                     . $row['num_comments'] . ' comment' . ($row['num_comments'] != 1 ? 's' : '')

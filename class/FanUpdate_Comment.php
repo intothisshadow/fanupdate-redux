@@ -197,7 +197,8 @@ class FanUpdate_Comment
             . '&r=' . $rating;
     }
 
-    public function getGravatar(int $size = 0): string
+    /** $alt defaults to the commenter's name; pass '' when the name is printed next to the avatar. */
+    public function getGravatar(int $size = 0, ?string $alt = null): string
     {
         if (!$this->fu->getOpt('gravatar_on')) {
             return '';
@@ -211,7 +212,7 @@ class FanUpdate_Comment
         }
 
         $url  = htmlspecialchars($this->getGravatarUrl($size));
-        $name = htmlspecialchars($this->getName());
+        $name = htmlspecialchars($alt ?? $this->getName());
 
         return '<img src="' . $url . '" alt="' . $name . '" width="' . $size . '" height="' . $size . '" class="gravatar" />';
     }

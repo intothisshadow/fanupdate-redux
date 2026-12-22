@@ -385,7 +385,7 @@ if (!$comments->isEmpty()) { ?>
 
             echo '<tr class="' . $class . '">';
             echo '<td>' . (int) $row['comment_id'] . '</td>';
-            echo '<td>' . $cmt_item->getGravatar(24) . ' ' . htmlspecialchars((string) $row['name'], ENT_QUOTES, 'UTF-8') . '</td>';
+            echo '<td>' . $cmt_item->getGravatar(24, '') . ' ' . htmlspecialchars((string) $row['name'], ENT_QUOTES, 'UTF-8') . '</td>';
             echo '<td>' . htmlspecialchars($cmt_item->getAbstract(12), ENT_QUOTES, 'UTF-8') . '</td>';
             echo '<td>' . htmlspecialchars((string) ($row['entry_title'] ?? ''), ENT_QUOTES, 'UTF-8') . '</td>';
             echo '<td class="hint small">' . htmlspecialchars($cmt_item->getDateFormatted(), ENT_QUOTES, 'UTF-8') . '</td>';

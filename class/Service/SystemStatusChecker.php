@@ -20,7 +20,7 @@ declare(strict_types=1);
 
 class SystemStatusChecker
 {
-    private const MIN_PHP_VERSION = '8.2.0';
+    private const MIN_PHP_VERSION = '8.3.0';
 
     private const DISK_SPACE_ERROR_BYTES   = 50 * 1024 * 1024;
     private const DISK_SPACE_WARNING_BYTES = 200 * 1024 * 1024;

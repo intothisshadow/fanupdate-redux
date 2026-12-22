@@ -40,6 +40,7 @@ All notable changes to this project are documented here.
 
 ### Breaking changes
 
+- **PHP 8.2 is no longer supported** — its security support ends on December 31, 2026. FanUpdate Redux now needs PHP 8.3 or newer (8.3, 8.4, 8.5 and 8.6 are tested). **Admin → Updates → System status** reports an error on PHP 8.2 or older. Check your PHP version in your host's control panel before updating.
 - **`ExecutePaginate()`, `ReadRecordPaginate()` and `PrintPaginate()` were removed from `SqlConnection`**, together with its `page`, `max_results`, `total_results` and `cur_row` properties. This affects only custom pages or scripts that call them directly. Replace them with `paginate()` and `fu_pagination_links()`; see `docs/DATABASE.md` ("Paginated queries"). The `search()` and `listPage()` methods of the blog, comment and media repositories and services now return a `PaginatedResult` instead of `void`.
 
 ---

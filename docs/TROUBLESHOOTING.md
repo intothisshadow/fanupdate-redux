@@ -6,7 +6,7 @@ collective of fan websites. Works equally well as a standalone blog.
 Originally written by **Jenny Ferenc** in 2005. Ported to PHP 7 by **Ekaterina**
 (scripts.robotess.net) in 2020. 
 
-This Redux release updates the codebase to **PHP 8.2+** and includes a full admin UI redesign.
+This Redux release updates the codebase to **PHP 8.3+** and includes a full admin UI redesign.
 
 ## Troubleshooting
 

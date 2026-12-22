@@ -4,7 +4,7 @@ A lightweight PHP blogging script designed to keep an updates log for an entire 
 
 Originally written by **Jenny Ferenc** in 2005. Ported to PHP 7 by **Ekaterina** (scripts.robotess.net) in 2020.
 
-This Redux release updates the codebase to **PHP 8.2+** and includes a full admin UI redesign.
+This Redux release updates the codebase to **PHP 8.3+** and includes a full admin UI redesign.
 
 ---
 
@@ -12,7 +12,7 @@ This Redux release updates the codebase to **PHP 8.2+** and includes a full admi
 
 | Requirement | Minimum |
 |-------------|---------|
-| PHP | 8.2, 8.3, 8.4, 8.5, or 8.6 (8.5 recommended) |
+| PHP | 8.3, 8.4, 8.5, or 8.6 (8.5 recommended) |
 | MySQL / MariaDB | 5.6+ / 10.0+ (MySQL 8.4+ or MariaDB 10.11+ recommended) |
 | PHP extensions | `pdo_mysql`, `mbstring`, `gd` (CAPTCHA and image uploads) |
 
@@ -587,9 +587,9 @@ No functional changes to the admin panel — all features work identically in cu
 
 ---
 
-## PHP 8.2 compatibility notes
+## PHP 8 compatibility notes
 
-This release resolves all PHP 8.2 deprecation warnings and enforces strict typing throughout the codebase:
+This release resolves all PHP 8 deprecation warnings (checked on 8.3 to 8.6) and enforces strict typing throughout the codebase:
 
 - **`declare(strict_types=1)`** — present in every PHP file; call sites that pass `getOpt()` return values (which are `mixed`) directly to typed parameters have been updated with explicit casts
 - **Dynamic properties** — all class properties are now explicitly declared

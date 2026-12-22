@@ -27,6 +27,7 @@ require_once(__DIR__ . '/class/Service/CollectiveColumns.php');
 require_once(__DIR__ . '/class/Service/ConfigFile.php');
 require_once(__DIR__ . '/class/Service/TextFormatter.php');
 require_once(__DIR__ . '/class/Service/HtmlSanitizer.php');
+require_once(__DIR__ . '/class/Service/RequestInput.php');
 require_once(__DIR__ . '/class/FanUpdate.php');
 require_once(__DIR__ . '/class/FanUpdate_Post.php');
 require_once(__DIR__ . '/class/FanUpdate_Comment.php');
@@ -355,34 +356,6 @@ set_exception_handler('fu_uncaught_exception_handler');
 // _____________________________________________ VALIDATION
 
 /**
- * Not an output escaper: quotes survive. Only the values of an array are
- * cleaned, never its keys.
- *
- * @psalm-taint-specialize
- * @psalm-taint-escape ($allowtags is true ? null : 'html')
- */
-function clean_input(mixed $str, bool $allowtags = false): mixed
-{
-    if (is_array($str)) {
-        array_walk($str, 'clean_walk', $allowtags);
-        return $str;
-    }
-
-    $str = stripslashes((string) $str);
-
-    if (!$allowtags) {
-        $str = strip_tags($str);
-    }
-
-    return trim($str);
-}
-
-function clean_walk(mixed &$item, mixed $key, bool $allowtags): void
-{
-    $item = clean_input($item, $allowtags);
-}
-
-/**
  * A search term that is safe for MATCH ... AGAINST (? IN BOOLEAN MODE): words,
  * numbers, underscores and apostrophes only, so operator characters (+ - ( ) " ...)
  * from visitors cannot cause an SQL syntax error. Non-string input (?q[]=x) gives ''.
@@ -396,7 +369,7 @@ function fu_fulltext_search_term(mixed $raw): string
         return '';
     }
 
-    $term = (string) preg_replace('/[^\p{L}\p{N}_\' ]+/u', ' ', (string) clean_input($raw));
+    $term = (string) preg_replace('/[^\p{L}\p{N}_\' ]+/u', ' ', RequestInput::text($raw));
 
     return trim((string) preg_replace('/\s+/u', ' ', $term));
 }

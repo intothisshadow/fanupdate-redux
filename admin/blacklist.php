@@ -43,7 +43,7 @@ if (isset($_POST['action']) && !$fu->verifyCsrfOrFail()) {
 
     if ($_POST['action'] === 'add') {
 
-        $clean['badword'] = isset($_POST['badword']) ? clean_input($_POST['badword']) : '';
+        $clean['badword'] = RequestInput::text($_POST['badword'] ?? null);
 
         if ($blacklistService->wordExists($clean['badword'])) {
             $fu->addErr('Word <strong>' . htmlspecialchars($clean['badword'], ENT_QUOTES, 'UTF-8') . '</strong> is already blacklisted.');
@@ -59,9 +59,7 @@ if (isset($_POST['action']) && !$fu->verifyCsrfOrFail()) {
 
     } elseif ($_POST['action'] === 'delete') {
 
-        $words = isset($_POST['badword']) && is_array($_POST['badword']) ? $_POST['badword'] : [];
-        foreach ($words as $word) {
-            $word_clean = clean_input($word);
+        foreach (RequestInput::textList($_POST['badword'] ?? null) as $word_clean) {
             if ($blacklistService->deleteWord($word_clean)) {
                 $fu->logEvent(LogService::BLACKLIST_CHANGED, 'Blacklist word removed.');
                 $fu->addSuccess('Word <strong>' . htmlspecialchars($word_clean, ENT_QUOTES, 'UTF-8') . '</strong> removed from blacklist.');

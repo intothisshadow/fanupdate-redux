@@ -36,18 +36,17 @@ if (isset($_POST['action']) && $_POST['action'] === 'update' && !$fu->verifyCsrf
     // CSRF check failed — error already queued; skip processing the action.
 } elseif (isset($_POST['action']) && $_POST['action'] === 'update') {
 
-    $keys   = isset($_POST['key'])   && is_array($_POST['key'])   ? $_POST['key']   : [];
-    $values = isset($_POST['value']) && is_array($_POST['value']) ? $_POST['value'] : [];
+    $keys   = RequestInput::textList($_POST['key'] ?? null);
+    $values = RequestInput::markupList($_POST['value'] ?? null);
 
     foreach ($keys as $id => $key) {
-        $key = clean_input($key);
 
         // Skip private keys
         if (str_starts_with($key, '_')) {
             continue;
         }
 
-        $value = clean_input((string) ($values[$id] ?? ''), true);
+        $value = $values[$id] ?? '';
 
         $affected = $templateService->updateOption($key, $value);
 

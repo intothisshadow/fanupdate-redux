@@ -111,7 +111,7 @@ class FanUpdate
             (string) $this->getOpt('dbname')
         );
 
-        $this->_clean_self = fu_local_path(clean_input($_SERVER['PHP_SELF']));
+        $this->_clean_self = fu_local_path(RequestInput::text($_SERVER['PHP_SELF'] ?? null));
 
         $this->_cfg['entry_template'] =
             '<div class="fu-entry">' . "\n"
@@ -475,8 +475,8 @@ class FanUpdate
 
     /**
      * Checks the password as typed. Hashes made by older installs came from the
-     * clean_input() version (tags and backslashes stripped, trimmed), so that
-     * form is accepted too; it is tried only when it differs from what was typed.
+     * old input filter (backslashes and tags stripped, trimmed), so that form is
+     * accepted too; it is tried only when it differs from what was typed.
      */
     private function verifyLoginPassword(string $password, string $storedHash): bool
     {
@@ -484,9 +484,9 @@ class FanUpdate
             return true;
         }
 
-        $legacy = clean_input($password);
+        $legacy = trim(strip_tags(stripslashes($password)));
 
-        return $legacy !== $password && password_verify((string) $legacy, $storedHash);
+        return $legacy !== $password && password_verify($legacy, $storedHash);
     }
 
     /** Invalidates every issued login token by rotating the server-side key. */
@@ -768,8 +768,8 @@ class FanUpdate
         }
 
         return $this->isValidAuthToken(
-            clean_input($_COOKIE['fu_username']),
-            clean_input($_COOKIE['fu_token'])
+            RequestInput::text($_COOKIE['fu_username']),
+            RequestInput::text($_COOKIE['fu_token'])
         );
     }
 
@@ -867,7 +867,7 @@ class FanUpdate
                 );
             } else {
 
-                $username = clean_input($_POST['username'] ?? '');
+                $username = RequestInput::text($_POST['username'] ?? null);
                 $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
 
                 $usernameOk = ($username === (string) $this->getOpt('admin_username', true));

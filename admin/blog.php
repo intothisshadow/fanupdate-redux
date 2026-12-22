@@ -15,7 +15,7 @@
  *
  * Non-obvious behaviour:
  *  - The body is HTML from the TinyMCE editor, so it is cleaned with
- *    clean_input(..., allowtags: true).
+ *    read with RequestInput::markup(), which keeps tags.
  *  - New-entry dates default to gmdate() (UTC) to match show-blog.php's
  *    UTC_TIMESTAMP() comparison; a local default would hide new entries on
  *    servers ahead of UTC.
@@ -77,9 +77,9 @@ if (isset($_POST['action']) && !$fu->verifyCsrfOrFail()) {
     // CSRF check failed — error already queued; skip processing the action.
 } elseif (isset($_POST['action'])) {
 
-    $clean['title']      = isset($_POST['title'])      ? clean_input($_POST['title'])            : '';
-    // allowtags=true: without it strip_tags() would remove the WYSIWYG markup.
-    $clean['body']       = isset($_POST['body'])        ? clean_input($_POST['body'], true)       : '';
+    $clean['title']      = RequestInput::text($_POST['title'] ?? null);
+    // markup(), not text(): strip_tags() would remove the WYSIWYG markup.
+    $clean['body']       = RequestInput::markup($_POST['body'] ?? null);
     // Checkbox list (cat[]): any number of categories, including none.
     $clean['cat']        = [];
     if (isset($_POST['cat']) && is_array($_POST['cat'])) {
@@ -92,7 +92,7 @@ if (isset($_POST['action']) && !$fu->verifyCsrfOrFail()) {
     $clean['comments_on'] = isset($_POST['comments_on'])   ? (int) $_POST['comments_on']       : 0;
     // 'id' is scalar for single-entry actions, id[] for bulk delete.
     $clean['id']         = (isset($_POST['id']) && !is_array($_POST['id'])) ? (int) $_POST['id'] : 0;
-    $clean['date']       = isset($_POST['date'])        ? clean_input($_POST['date'])        : '';
+    $clean['date']       = RequestInput::text($_POST['date'] ?? null);
 
     /** @var int[] $bulkIds */
     $bulkIds = [];

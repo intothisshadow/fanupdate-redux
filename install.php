@@ -412,8 +412,8 @@ if (!$fu->noErr()) {
 
     // ── validate admin credentials on fresh install ───────────────────────
     if ($version_installed == 0) {
-        $clean_creds = clean_input($_POST);
-        if (empty($clean_creds['admin_username'])) {
+        $admin_username = RequestInput::text($_POST['admin_username'] ?? null);
+        if ($admin_username === '') {
             $fu->addErr('Please enter an admin username.');
         }
         // Passwords are used exactly as typed, matching Account and the reset page.
@@ -424,7 +424,7 @@ if (!$fu->noErr()) {
         } elseif ($admin_password !== $admin_password_confirm) {
             $fu->addErr('Passwords do not match. Please re-enter.');
         }
-        $clean['admin_username'] = $clean_creds['admin_username'] ?? '';
+        $clean['admin_username'] = $admin_username;
         $clean['admin_password'] = $admin_password;
         if (!$fu->noErr()) {
             $fu->reportErrors();
@@ -897,11 +897,12 @@ if (!$fu->noErr()) {
 
     if (version_compare((string) $version_installed, $installer_version, '<')) {
 
-        $clean = clean_input($_POST, true);
+        $submittedKeys   = RequestInput::textList($_POST['key'] ?? null);
+        $submittedValues = RequestInput::markupList($_POST['value'] ?? null);
 
-        foreach ($clean['key'] as $key => $val) {
+        foreach ($submittedKeys as $key => $val) {
 
-            $val = (int) $val;
+            $val = RequestInput::int($val, -1);
             if (!isset($setting[$val])) {
                 continue;
             }
@@ -910,10 +911,10 @@ if (!$fu->noErr()) {
 
             if ($fu->db->Execute($query, 'Could not execute query.', [
                 $setting[$val]['optkey'],
-                $clean['value'][$key],
+                $submittedValues[$key] ?? '',
                 $setting[$val]['optdesc'],
             ])) {
-                $fu->addSuccess('Set <strong>' . htmlspecialchars($setting[$val]['optkey']) . '</strong> = ' . nl2br(htmlspecialchars($clean['value'][$key])));
+                $fu->addSuccess('Set <strong>' . htmlspecialchars($setting[$val]['optkey']) . '</strong> = ' . nl2br(htmlspecialchars($submittedValues[$key] ?? '')));
             } else {
                 $fu->addErr('Failed to insert <strong>' . htmlspecialchars($setting[$val]['optkey']) . '</strong>');
             }
@@ -928,7 +929,7 @@ if (!$fu->noErr()) {
 
     // ── write admin credentials (bcrypt-hashed options rows) ─────────────────
 
-    // $clean was overwritten by clean_input() above, so read the password from the request as typed.
+    // The password is used as typed, never through a text reader.
     $install_password = (string) ($_POST['admin_password'] ?? '');
 
     if (!empty($clean['admin_username']) && $install_password !== '') {

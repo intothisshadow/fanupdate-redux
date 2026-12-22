@@ -53,18 +53,18 @@ if (isset($_POST['action']) && $_POST['action'] === 'update' && !$fu->verifyCsrf
     // CSRF check failed — error already queued; skip processing the action.
 } elseif (isset($_POST['action']) && $_POST['action'] === 'update') {
 
-    $selected = isset($_POST['collective_script']) ? clean_input($_POST['collective_script']) : 'none';
+    $selected = RequestInput::text($_POST['collective_script'] ?? null, 'none');
 
     if ($selected === 'custom') {
-        $scriptValue = isset($_POST['collective_script_custom']) ? clean_input($_POST['collective_script_custom']) : '';
+        $scriptValue = RequestInput::text($_POST['collective_script_custom'] ?? null);
     } else {
         $scriptValue = $selected;
     }
 
     $scriptValue = (new CollectiveScriptNormalizer())->normalize($scriptValue);
-    $colId       = isset($_POST['col_id'])   ? clean_input($_POST['col_id'])   : '';
-    $colSubj     = isset($_POST['col_subj']) ? clean_input($_POST['col_subj']) : '';
-    $collectiveTable = isset($_POST['collective_table']) ? clean_input($_POST['collective_table']) : '';
+    $colId       = RequestInput::text($_POST['col_id'] ?? null);
+    $colSubj     = RequestInput::text($_POST['col_subj'] ?? null);
+    $collectiveTable = RequestInput::text($_POST['collective_table'] ?? null);
 
     $updates = [
         'collective_script' => $scriptValue,

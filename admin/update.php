@@ -198,7 +198,7 @@ if ($action === 'check') {
         // Invalid/missing CSRF token — error already queued.
     } else {
         $channel        = ($_POST['channel'] ?? 'stable') === 'prerelease' ? 'prerelease' : 'stable';
-        $token          = trim((string) clean_input($_POST['github_token'] ?? ''));
+        $token          = RequestInput::text($_POST['github_token'] ?? null);
         $clearToken     = !empty($_POST['clear_github_token']);
         $autoCheckOn    = !empty($_POST['auto_check_enabled']);
         $checkFrequency = (int) ($_POST['check_frequency_hours'] ?? 24);

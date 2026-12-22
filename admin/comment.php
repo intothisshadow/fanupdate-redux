@@ -77,12 +77,12 @@ if (isset($_POST['action']) && !$fu->verifyCsrfOrFail()) {
             static fn (int $v): bool => $v > 0
         )));
     }
-    $clean['name']    = isset($_POST['name'])     ? clean_input($_POST['name'])                  : '';
-    $clean['email']   = isset($_POST['email'])    ? clean_input($_POST['email'])                 : '';
-    $clean['url']     = isset($_POST['url'])      ? clean_input($_POST['url'])                   : '';
-    $clean['comment'] = isset($_POST['comment'])  ? clean_input($_POST['comment'], true)               : '';
+    $clean['name']    = RequestInput::text($_POST['name'] ?? null);
+    $clean['email']   = RequestInput::text($_POST['email'] ?? null);
+    $clean['url']     = RequestInput::text($_POST['url'] ?? null);
+    $clean['comment'] = RequestInput::markup($_POST['comment'] ?? null);
     $clean['entry']   = isset($_POST['entry'])    ? (int) $_POST['entry']                        : 0;
-    $clean['date']    = isset($_POST['date'])     ? clean_input($_POST['date'])                  : '';
+    $clean['date']    = RequestInput::text($_POST['date'] ?? null);
     $clean['approved']= isset($_POST['approved']) ? (int) $_POST['approved']                     : 0;
 
     if ($_POST['action'] === 'preview') {
@@ -251,8 +251,8 @@ if (!$showform && isset($_GET['new'])) {
 // Determine filter for the list
 // ─────────────────────────────────────────────────────────────────────────────
 
-$show   = isset($_GET['show'])   ? clean_input($_GET['show'])   : '';
-$search = isset($_GET['search']) ? clean_input($_GET['search']) : '';
+$show   = RequestInput::text($_GET['show'] ?? null);
+$search = RequestInput::text($_GET['search'] ?? null);
 
 // Bulk forms post back to the current filter, so the list stays where the admin was.
 $listQuery = http_build_query(array_filter(['show' => $show, 'search' => $search]));

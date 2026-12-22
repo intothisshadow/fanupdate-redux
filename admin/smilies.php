@@ -43,8 +43,8 @@ if (isset($_POST['action']) && !$fu->verifyCsrfOrFail()) {
 
     if ($_POST['action'] === 'add') {
 
-        $clean['smiley'] = isset($_POST['smiley']) ? clean_input($_POST['smiley']) : '';
-        $clean['image']  = isset($_POST['image'])  ? clean_input($_POST['image'])  : '';
+        $clean['smiley'] = RequestInput::text($_POST['smiley'] ?? null);
+        $clean['image']  = RequestInput::text($_POST['image'] ?? null);
 
         if ($smilieService->addSmiley($clean['smiley'], $clean['image'])) {
             $fu->addSuccess('Smiley <strong>' . htmlspecialchars($clean['smiley'], ENT_QUOTES, 'UTF-8') . '</strong> = '
@@ -56,24 +56,21 @@ if (isset($_POST['action']) && !$fu->verifyCsrfOrFail()) {
 
     } elseif ($_POST['action'] === 'update') {
 
-        $smileys = isset($_POST['smiley']) && is_array($_POST['smiley']) ? $_POST['smiley'] : [];
-        $images  = isset($_POST['image'])  && is_array($_POST['image'])  ? $_POST['image']  : [];
+        $smileys = RequestInput::textList($_POST['smiley'] ?? null);
+        $images  = RequestInput::textList($_POST['image'] ?? null);
 
-        foreach ($smileys as $key => $smiley_val) {
-            $smiley_clean = clean_input($smiley_val);
-            $image_clean  = clean_input($images[$key] ?? '');
+        foreach ($smileys as $key => $smiley_clean) {
+            $image_clean = $images[$key] ?? '';
 
             if ($smilieService->updateSmiley($smiley_clean, $image_clean)) {
-                $fu->addSuccess('Smiley <strong>' . htmlspecialchars($smiley_val, ENT_QUOTES, 'UTF-8') . '</strong> = '
-                    . $fu->makeSmiley($smiley_val, $images[$key] ?? '') . ' updated.');
+                $fu->addSuccess('Smiley <strong>' . htmlspecialchars($smiley_clean, ENT_QUOTES, 'UTF-8') . '</strong> = '
+                    . $fu->makeSmiley($smiley_clean, $image_clean) . ' updated.');
             }
         }
 
     } elseif ($_POST['action'] === 'delete') {
 
-        $deletes = isset($_POST['smiley_delete']) && is_array($_POST['smiley_delete']) ? $_POST['smiley_delete'] : [];
-        foreach ($deletes as $key) {
-            $key_clean = clean_input($key);
+        foreach (RequestInput::textList($_POST['smiley_delete'] ?? null) as $key_clean) {
             if ($smilieService->deleteSmiley($key_clean)) {
                 $fu->addSuccess('Smiley <strong>' . htmlspecialchars($key_clean, ENT_QUOTES, 'UTF-8') . '</strong> deleted.');
             }

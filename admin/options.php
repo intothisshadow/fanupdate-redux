@@ -76,18 +76,17 @@ if (isset($_POST['action']) && $_POST['action'] === 'update' && !$fu->verifyCsrf
     // CSRF check failed — error already queued; skip processing the action.
 } elseif (isset($_POST['action']) && $_POST['action'] === 'update') {
 
-    $keys   = isset($_POST['key'])   && is_array($_POST['key'])   ? $_POST['key']   : [];
-    $values = isset($_POST['value']) && is_array($_POST['value']) ? $_POST['value'] : [];
+    $keys   = RequestInput::textList($_POST['key'] ?? null);
+    $values = RequestInput::textList($_POST['value'] ?? null);
 
     foreach ($keys as $id => $key) {
-        $key = clean_input($key);
 
         // Block private keys and deny-listed keys
         if (str_starts_with($key, '_') || in_array($key, $disallow, true)) {
             continue;
         }
 
-        $value = clean_input((string) ($values[$id] ?? ''));
+        $value = $values[$id] ?? '';
 
         // Reject an invalid timezone now rather than letting dates silently revert to UTC.
         if ($key === FU_TIMEZONE_OPTION_KEY && !fu_is_valid_timezone($value)) {

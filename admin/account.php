@@ -46,12 +46,12 @@ if ($accountAction !== null && !$fu->verifyCsrfOrFail()) {
     // CSRF check failed — error already queued; skip processing the action.
 } elseif ($accountAction === 'update_username') {
 
-    $new_username = isset($_POST['new_username']) ? clean_input($_POST['new_username']) : '';
+    $new_username = RequestInput::text($_POST['new_username'] ?? null);
 
-    if (!preg_match('/^[A-Za-z0-9_]+$/', $new_username)) {
-        $fu->addErr('Username may only contain letters, numbers, and underscores.');
-    } elseif ($new_username === '') {
+    if ($new_username === '') {
         $fu->addErr('Username cannot be empty.');
+    } elseif (!preg_match('/^[A-Za-z0-9_]+$/', $new_username)) {
+        $fu->addErr('Username may only contain letters, numbers, and underscores.');
     } else {
         $accountService->updateUsername($new_username);
         $fu->logEvent(LogService::ACCOUNT_UPDATED, 'Admin username changed.');
@@ -60,7 +60,7 @@ if ($accountAction !== null && !$fu->verifyCsrfOrFail()) {
 
 } elseif ($accountAction === 'update_email') {
 
-    $new_email = isset($_POST['new_email']) ? clean_input($_POST['new_email']) : '';
+    $new_email = RequestInput::text($_POST['new_email'] ?? null);
 
     if (!filter_var($new_email, FILTER_VALIDATE_EMAIL)) {
         $fu->addErr('Please enter a valid email address.');

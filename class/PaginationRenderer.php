@@ -25,7 +25,7 @@ final class PaginationRenderer
         }
 
         $page     = $result->page;
-        $cleanUri = htmlspecialchars(fu_local_path(clean_input($requestUri)));
+        $cleanUri = htmlspecialchars(fu_local_path(RequestInput::text($requestUri)));
 
         if ($page === 1 && empty($query['p'])) {
             $cleanUri .= empty($query) ? '?p=1' : '&amp;p=1';

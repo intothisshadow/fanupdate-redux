@@ -86,7 +86,7 @@ if ($keyIsSet && isset($_POST['reset_password'])) {
         $confirm_pw   = $_POST['confirm_password'] ?? '';
         $new_username = $hasAdminPasswordRow
             ? $currentUsername
-            : clean_input($_POST['new_username'] ?? '');
+            : RequestInput::text($_POST['new_username'] ?? null);
 
         if (!$hasAdminPasswordRow && !preg_match('/^[A-Za-z0-9_]+$/', (string) $new_username)) {
             $rateLimiter->recordFailure();

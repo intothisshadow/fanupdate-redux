@@ -68,13 +68,13 @@ if (isset($_POST['action']) && !$fu->verifyCsrfOrFail()) {
     // CSRF check failed — error already queued; skip processing the action.
 } elseif (isset($_POST['action'])) {
 
-    $clean['name']             = isset($_POST['name'])             ? clean_input($_POST['name'])             : '';
-    $clean['cat_id']           = isset($_POST['cat_id'])           ? (int) $_POST['cat_id']                  : null;
-    $clean['entry_template']   = isset($_POST['entry_template'])   ? clean_input($_POST['entry_template'],   true) : '';
-    $clean['comment_template'] = isset($_POST['comment_template']) ? clean_input($_POST['comment_template'], true) : '';
-    $clean['gravatar_default'] = isset($_POST['gravatar_default']) ? clean_input($_POST['gravatar_default']) : '';
-    $clean['gravatar_size']    = isset($_POST['gravatar_size'])    ? (int) $_POST['gravatar_size']           : 40;
-    $clean['gravatar_rating']  = isset($_POST['gravatar_rating'])  ? clean_input($_POST['gravatar_rating'])  : 'g';
+    $clean['name']             = RequestInput::text($_POST['name'] ?? null);
+    $clean['cat_id']           = isset($_POST['cat_id'])           ? RequestInput::int($_POST['cat_id'])     : null;
+    $clean['entry_template']   = RequestInput::markup($_POST['entry_template'] ?? null);
+    $clean['comment_template'] = RequestInput::markup($_POST['comment_template'] ?? null);
+    $clean['gravatar_default'] = RequestInput::text($_POST['gravatar_default'] ?? null);
+    $clean['gravatar_size']    = RequestInput::int($_POST['gravatar_size'] ?? null, 40);
+    $clean['gravatar_rating']  = RequestInput::text($_POST['gravatar_rating'] ?? null, 'g');
 
     if ($_POST['action'] === 'add') {
 

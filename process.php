@@ -52,7 +52,7 @@ if (isset($_POST['submit_comment'])) {
     $fu = FanUpdate::instance();
 
     // Absent or non-string fields keep their defaults; unknown keys are ignored.
-    $clean = array_merge($clean, clean_input(array_filter(array_intersect_key($_POST, $clean), 'is_string')));
+    $clean = array_merge($clean, RequestInput::textList(array_intersect_key($_POST, $clean)));
 
     // Checking a full URL needs the configured site addresses.
     if (preg_match('!^https?:!i', $clean['returnto'])) {

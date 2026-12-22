@@ -110,7 +110,7 @@ const FU_CONTRIBUTORS = [
 // licence record for vendored dependencies; keep both in sync.
 // Standardista is credited only for the `css` utility object still in use
 // (its table sorting was replaced by Tablesort). "PHP Markdown" stays
-// because wpautop() calls doHeaders()/doLists() on every post and comment.
+// because TextFormatter's heading/list code derives from it.
 
 const FU_LIBRARIES = [
     [
@@ -132,14 +132,14 @@ const FU_LIBRARIES = [
         'author'  => 'WordPress',
         'years'   => '2003–2008',
         'url'     => 'https://wordpress.org/',
-        'used_in' => 'functions.php — post body formatting',
+        'used_in' => 'class/Service/TextFormatter.php — post and comment body formatting',
     ],
     [
         'name'    => 'PHP Markdown',
         'author'  => 'Michel Fortin (based on Markdown by John Gruber)',
         'years'   => '2004–2007',
         'url'     => 'https://michelf.ca/projects/php-markdown/',
-        'used_in' => 'functions.php — heading/list Markdown syntax within wpautop(), used by every post/comment body render',
+        'used_in' => 'class/Service/TextFormatter.php — heading/list Markdown syntax, used by every post/comment body render',
     ],
     [
         'name'    => 'Parsedown',

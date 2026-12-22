@@ -81,7 +81,7 @@ class FanUpdate_Post
             $body = truncate_wc($body, $limit);
         }
 
-        return wpautop($body, true, true);
+        return (new TextFormatter())->format($body, true, true);
     }
 
     public function getAbstract(int $words = 0, bool $strip_tags = false): string
@@ -294,7 +294,7 @@ class FanUpdate_Post
             '{{date}}'         => $this->getDateFormatted(),
             '{{category}}'     => $this->getCategoryLinks(),
             '{{comment_link}}' => $cmt_link,
-            '{{body}}'         => wpautop($body, true, true),
+            '{{body}}'         => (new TextFormatter())->format($body, true, true),
         ]) . "\n";
     }
 }

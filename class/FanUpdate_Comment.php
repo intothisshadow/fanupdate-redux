@@ -103,7 +103,7 @@ class FanUpdate_Comment
             $this->getBody()
         );
 
-        return wpautop($body, true, false);
+        return (new TextFormatter())->format($body);
     }
 
     /**

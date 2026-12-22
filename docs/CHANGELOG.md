@@ -33,6 +33,7 @@ All notable changes to this project are documented here.
 
 ### Changed
 
+- **Text formatting moved into a class (FP-48)** — the code that turns entries and comments into HTML (paragraphs, line breaks, headings and lists, smart quotes, clickable links) now lives in one `TextFormatter` class instead of loose functions and global variables. Entries and comments render exactly as before. `wpautop()`, `wptexturize()` and `make_clickable()` still work for custom pages; the internal helpers `clean_pre()`, `outdent()`, `doHeaders()` and `doLists()` are gone.
 - **Typed pagination (FP-47)** — entry, comment and Media listings now get their rows and page numbers from one `SqlConnection::paginate()` call that returns a `PaginatedResult`, instead of storing them on the shared database connection. Listings look and behave the same, with one difference: a page number past the end (for example `?p=999`) now shows the last page instead of an empty page.
 - **Quieter update message** — after an update, the success message no longer reports that `install.php` was deleted. If it could not be deleted, the security notice on **Admin → Updates** still tells you to remove it.
 

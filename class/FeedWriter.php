@@ -33,10 +33,15 @@ require_once(__DIR__ . '/FeedItem.php');
 
 class FeedWriter
 {
+    /** @var array<string, mixed> */
     public array  $channels      = [];
+    /** @var list<FeedItem> */
     public array  $items         = [];
+    /** @var array<string, string> */
     public array  $namespaces    = [];
+    /** @var array<string, string> */
     public array  $names         = [];
+    /** @var list<string> */
     public array  $CDATAEncoding = [];
     public string $version;
 
@@ -73,6 +78,7 @@ class FeedWriter
         $this->channels[$elementName] = $content;
     }
 
+    /** @param array<int|string, mixed> $elementArray element name => content */
     public function setChannelElementsFromArray(array $elementArray): void
     {
         foreach ($elementArray as $elementName => $content) {
@@ -230,6 +236,7 @@ class FeedWriter
 
     // ── node building ────────────────────────────────────────────────────────
 
+    /** @param array<string, scalar>|null $attributes */
     public function makeNode(string $tagName, mixed $tagContent, ?array $attributes = null): string
     {
         $nodeText = '';

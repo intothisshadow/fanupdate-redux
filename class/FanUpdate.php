@@ -42,15 +42,21 @@ $fanupdate['tables'] = [
 
 class FanUpdate
 {
+    /** @var array<string, mixed> */
     public array  $_cfg        = [];
     public string $_clean_self = '';
 
     public SqlConnection $db;
 
+    /** @var list<string> */
     public array $errors      = [];
+    /** @var list<string> */
     public array $success     = [];
+    /** @var array<string, string> */
     public array $smilies     = [];
+    /** @var list<string> */
     public array $smiley_imgs = [];
+    /** @var array<string, object> */
     public array $observers   = [];
 
     // ── login tokens ────────────────────────────────────────────────────────
@@ -62,6 +68,7 @@ class FanUpdate
     private const CSRF_SESSION_KEY = 'fu_csrf_token';
     public const  CSRF_FIELD_NAME  = 'csrf_token';
 
+    /** @var array<string, string> */
     private array $config = [
         'version' => FU_VERSION,
         'url'     => FU_URL_REDUX,
@@ -613,6 +620,7 @@ class FanUpdate
         $this->notify($type);
     }
 
+    /** @return array{0: string|false, 1: int|string|null} the last message and its key */
     public function getLastErr(): array
     {
         $value = end($this->errors);
@@ -918,6 +926,7 @@ class FanUpdate
 
     // ── blog rendering ──────────────────────────────────────────────────────
 
+    /** @param array<int|string, mixed> $params bound query parameters */
     public function printBlog(string $query, int $main_limit = 5, bool $single_page = false, array $params = []): void
     {
         $entries = $this->db->paginate($query, $main_limit, fu_request_page(), $params, fu_request_show_all());

@@ -21,6 +21,7 @@ declare(strict_types=1);
 
 class FeedItem
 {
+    /** @var array<string, array{name: string, content: mixed, attributes: array<string, scalar>|null}> */
     public array  $elements = [];
     public string $version;
 
@@ -33,6 +34,7 @@ class FeedItem
 
     // ── element management ──────────────────────────────────────────────────
 
+    /** @param array<string, scalar>|null $attributes */
     public function addElement(string $elementName, mixed $content, ?array $attributes = null): void
     {
         $this->elements[$elementName]['name']       = $elementName;
@@ -40,6 +42,7 @@ class FeedItem
         $this->elements[$elementName]['attributes'] = $attributes;
     }
 
+    /** @param array<int|string, mixed> $elementArray element name => content */
     public function addElementArray(array $elementArray): void
     {
         foreach ($elementArray as $elementName => $content) {
@@ -47,6 +50,7 @@ class FeedItem
         }
     }
 
+    /** @return array<string, array{name: string, content: mixed, attributes: array<string, scalar>|null}> */
     public function getElements(): array
     {
         return $this->elements;

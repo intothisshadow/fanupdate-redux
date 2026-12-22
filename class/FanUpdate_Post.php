@@ -21,11 +21,13 @@ declare(strict_types=1);
 
 class FanUpdate_Post
 {
+    /** @var array<string, mixed> */
     public array     $params = [];
     public FanUpdate $fu;
 
     // ── constructor ─────────────────────────────────────────────────────────
 
+    /** @param array<string, mixed> $params */
     public function __construct(array $params, FanUpdate $fu, ?string $self = null)
     {
         $this->params = $params;
@@ -175,6 +177,7 @@ class FanUpdate_Post
 
     // ── category ──────────────────────────────────────────────────────────────
 
+    /** @param list<int|string>|null $cat_ids */
     public function getCatFromDb(?array $cat_ids = null): void
     {
         if ($cat_ids !== null) {
@@ -210,6 +213,7 @@ class FanUpdate_Post
         $this->params['category'][$cat_id] = ['cat_id' => $cat_id, 'cat_name' => $cat_name];
     }
 
+    /** @return array<int|string, array<string, mixed>> category rows keyed by category id */
     public function getCategoryArray(): array
     {
         if (!is_array($this->params['category'])) {

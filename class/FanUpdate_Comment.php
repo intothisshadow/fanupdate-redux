@@ -21,11 +21,13 @@ declare(strict_types=1);
 
 class FanUpdate_Comment
 {
+    /** @var array<string, mixed> */
     public array     $params = [];
     public FanUpdate $fu;
 
     // ── constructor ─────────────────────────────────────────────────────────
 
+    /** @param array<string, mixed> $params */
     public function __construct(array $params, FanUpdate $fu, ?string $self = null)
     {
         $this->params = $params;

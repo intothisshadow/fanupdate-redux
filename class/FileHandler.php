@@ -29,10 +29,12 @@ declare(strict_types=1);
 
 class FileHandler
 {
+    /** @var list<string> */
     public array $_allowed_ext = [];
 
     // ── constructor ─────────────────────────────────────────────────────────
 
+    /** @param list<string> $allowed_ext */
     public function __construct(array $allowed_ext = [])
     {
         if (!empty($allowed_ext)) {

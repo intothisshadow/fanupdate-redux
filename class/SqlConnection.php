@@ -176,7 +176,11 @@ class SqlConnection
         return $stmt;
     }
 
-    /** Fetches one row, then frees the statement. */
+    /**
+     * Fetches one row, then frees the statement.
+     *
+     * @return array<int|string, mixed>|false
+     */
     private function fetchOneRow(\PDOStatement $stmt, int $fetchMode): array|false
     {
         $row = $stmt->fetch($fetchMode);
@@ -264,7 +268,10 @@ class SqlConnection
 
     // ── result navigation ───────────────────────────────────────────────────
 
-    /** @psalm-database-fetch */
+    /**
+     * @return array<string, mixed>|false
+     * @psalm-database-fetch
+     */
     public function ReadRecord(): array|false
     {
         $res = $this->GetLastResult();

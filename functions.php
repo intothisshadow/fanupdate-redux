@@ -25,6 +25,7 @@ require_once(__DIR__ . '/class/PaginationRenderer.php');
 require_once(__DIR__ . '/class/Service/CollectiveScriptNormalizer.php');
 require_once(__DIR__ . '/class/Service/CollectiveColumns.php');
 require_once(__DIR__ . '/class/Service/TextFormatter.php');
+require_once(__DIR__ . '/class/Service/HtmlSanitizer.php');
 require_once(__DIR__ . '/class/FanUpdate.php');
 require_once(__DIR__ . '/class/FanUpdate_Post.php');
 require_once(__DIR__ . '/class/FanUpdate_Comment.php');

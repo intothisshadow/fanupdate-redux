@@ -96,12 +96,8 @@ class FanUpdate_Comment
 
     public function getBodyFormatted(): string
     {
-        // Comments saved by earlier versions may hold script links made from [URL] tags.
-        $body = (string) preg_replace(
-            '!(<a href=")(?:javascript|vbscript|data):[^"]*"!i',
-            '$1#"',
-            $this->getBody()
-        );
+        // Stored comments from earlier versions may hold markup the form no longer produces.
+        $body = (new HtmlSanitizer())->sanitize($this->getBody());
 
         return (new TextFormatter())->format($body);
     }

@@ -1672,5 +1672,19 @@ div#fanupdate textarea {
         font-weight: 500;
         color: var(--fu-muted);
     }
-    table:has(> thead) tbody td.form { flex: 0 0 auto; }
+    table:has(> thead) tbody td.form { flex: 1 1 0; min-width: 5.5rem; }
+    table:has(> thead) tbody tr.odd,
+    table:has(> thead) tbody tr.even { background: var(--fu-surface); }
+    table:has(> thead) tbody td[data-label]::before {
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        margin-bottom: 1px;
+    }
+    /* Action buttons share the card's last row evenly. */
+    table:has(> thead) tbody td.form form { margin: 0; }
+    table:has(> thead) tbody td.form .button,
+    table:has(> thead) tbody td.form button {
+        width: 100%;
+        justify-content: center;
+    }
 }

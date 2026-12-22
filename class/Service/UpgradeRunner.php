@@ -166,7 +166,7 @@ class UpgradeRunner
 
         if ($schemaPending && $this->schemaMigrator !== null) {
             foreach ($this->schemaMigrator->runPendingSchemaChanges($onProgress) as $result) {
-                $messages[] = $result['message'];
+                $messages[] = $result->message;
             }
         }
 

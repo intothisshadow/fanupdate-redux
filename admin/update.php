@@ -183,14 +183,14 @@ if ($action === 'check') {
     } else {
         $result = $updateManager->checkForUpdates();
 
-        if ($result['status'] === 'ok') {
+        if ($result->status === UpdateCheckStatus::Ok) {
             $fu->addSuccess(
-                $result['updateAvailable']
+                $result->updateAvailable
                     ? 'Update check complete — a new version is available.'
                     : 'Update check complete — you are up to date.'
             );
         } else {
-            $fu->addErr('Update check failed: ' . htmlspecialchars((string) $result['lastError'], ENT_QUOTES, 'UTF-8'));
+            $fu->addErr('Update check failed: ' . htmlspecialchars($result->lastError, ENT_QUOTES, 'UTF-8'));
         }
     }
 } elseif ($action === 'save_settings') {
@@ -409,16 +409,15 @@ function fu_update_format_bytes(?int $bytes): string
 }
 
 // ── Helper: status badge ────────────────────────────────────────────────────
-/** @param array<string, mixed> $summary */
-function fu_update_status_badge(array $summary): string
+function fu_update_status_badge(UpdateStatusSummary $summary): string
 {
-    if ($summary['status'] === 'error') {
+    if ($summary->status === UpdateCheckStatus::Error) {
         return '<span class="badge badge-danger">Check failed</span>';
     }
-    if ($summary['status'] === 'never') {
+    if ($summary->status === UpdateCheckStatus::Never) {
         return '<span class="badge badge-muted">Never checked</span>';
     }
-    if ($summary['updateAvailable']) {
+    if ($summary->updateAvailable) {
         return '<span class="badge badge-accent">Update available</span>';
     }
     return '<span class="badge badge-success">Up to date</span>';
@@ -458,7 +457,7 @@ if (($_GET['action'] ?? '') === 'download-log') {
 }
 
 if (($_GET['action'] ?? '') === 'confirm-install') {
-    if (!$summary['downloadReady'] || !$summary['updateAvailable']) {
+    if (!$summary->downloadReady || !$summary->updateAvailable) {
         header('Location: update.php');
         exit;
     }
@@ -472,11 +471,11 @@ if (($_GET['action'] ?? '') === 'confirm-install') {
     <fieldset style="margin-bottom:2rem;">
         <legend>Installation summary</legend>
         <ul>
-            <li>Current version: <strong><?php echo htmlspecialchars($summary['installedVersion'], ENT_QUOTES, 'UTF-8'); ?></strong></li>
-            <li>Target version: <strong><?php echo htmlspecialchars((string) $summary['latestVersion'], ENT_QUOTES, 'UTF-8'); ?></strong></li>
-            <li>Release date: <?php echo fu_update_format_date($summary['latestPublishedAt']); ?></li>
-            <li>Update size: <?php echo fu_update_format_bytes($summary['downloadedSize']); ?></li>
-            <li>Checksum: <?php echo $summary['downloadedChecksumVerified'] ? 'verified against the published release' : 'not published for this release (size and ZIP integrity were still verified)'; ?></li>
+            <li>Current version: <strong><?php echo htmlspecialchars($summary->installedVersion, ENT_QUOTES, 'UTF-8'); ?></strong></li>
+            <li>Target version: <strong><?php echo htmlspecialchars((string) $summary->latestVersion, ENT_QUOTES, 'UTF-8'); ?></strong></li>
+            <li>Release date: <?php echo fu_update_format_date($summary->latestPublishedAt); ?></li>
+            <li>Update size: <?php echo fu_update_format_bytes($summary->downloadedSize); ?></li>
+            <li>Checksum: <?php echo $summary->downloadedChecksumVerified ? 'verified against the published release' : 'not published for this release (size and ZIP integrity were still verified)'; ?></li>
         </ul>
 
         <p class="error" style="margin-top:1rem;">
@@ -495,7 +494,7 @@ if (($_GET['action'] ?? '') === 'confirm-install') {
               data-bar="fu-progress-bar" data-busy-label="Installing…">
             <?php echo $fu->csrfField(); ?>
             <input type="hidden" name="action" value="install" />
-            <?php if (!$summary['downloadedChecksumVerified']) { ?>
+            <?php if (!$summary->downloadedChecksumVerified) { ?>
                 <p class="error">
                     <input type="checkbox" id="accept_unverified" name="accept_unverified" value="1" required />
                     <label for="accept_unverified" class="checkbox">This release published no checksum, so the download could not be verified. I understand the risk and want to install it anyway.</label>
@@ -546,7 +545,7 @@ if (($_GET['action'] ?? '') === 'confirm-rollback') {
     <fieldset style="margin-bottom:2rem;">
         <legend>Restore summary</legend>
         <ul>
-            <li>Current version: <strong><?php echo htmlspecialchars($summary['installedVersion'], ENT_QUOTES, 'UTF-8'); ?></strong></li>
+            <li>Current version: <strong><?php echo htmlspecialchars($summary->installedVersion, ENT_QUOTES, 'UTF-8'); ?></strong></li>
             <li>Backup version: <strong><?php echo htmlspecialchars($target->version, ENT_QUOTES, 'UTF-8'); ?></strong></li>
             <li>Backup created: <?php echo fu_update_format_date($target->createdAt); ?></li>
             <li>Backup size: <?php echo fu_update_format_bytes($target->size); ?></li>
@@ -614,7 +613,7 @@ $fu->reportErrors();
 </fieldset>
 <?php } ?>
 
-<?php if ($summary['maintenanceModeOn']) { ?>
+<?php if ($summary->maintenanceModeOn) { ?>
     <p class="error">
         Maintenance mode is currently enabled — comment submissions are being rejected. This is
         normally cleared automatically at the end of an install; if it's still on and no install is
@@ -686,24 +685,24 @@ if ($upgradeRunner->hasPendingUpgrades(FU_VERSION)) {
         <ul>
             <li><?php echo fu_update_status_badge($summary); ?></li>
             <li>Latest known version:
-                <strong><?php echo htmlspecialchars($summary['latestVersion'] ?? '—', ENT_QUOTES, 'UTF-8'); ?></strong>
+                <strong><?php echo htmlspecialchars($summary->latestVersion ?? '—', ENT_QUOTES, 'UTF-8'); ?></strong>
             </li>
-            <li>Channel: <?php echo $summary['channel'] === 'prerelease' ? 'Prerelease' : 'Stable'; ?></li>
-            <li>Last checked: <?php echo fu_update_format_date($summary['lastChecked']); ?></li>
-            <?php if ($summary['lastInstall']) { ?>
-            <li>Last install: version <?php echo htmlspecialchars((string) $summary['lastInstall']['version'], ENT_QUOTES, 'UTF-8'); ?>
-                at <?php echo fu_update_format_date($summary['lastInstall']['installedAt']); ?>
-                <?php if (!empty($summary['lastInstall']['removedFileCount'])) { ?>
-                    &middot; <?php echo (int) $summary['lastInstall']['removedFileCount']; ?> obsolete file(s) removed
+            <li>Channel: <?php echo $summary->channel === 'prerelease' ? 'Prerelease' : 'Stable'; ?></li>
+            <li>Last checked: <?php echo fu_update_format_date($summary->lastChecked); ?></li>
+            <?php if ($summary->lastInstall) { ?>
+            <li>Last install: version <?php echo htmlspecialchars((string) $summary->lastInstall['version'], ENT_QUOTES, 'UTF-8'); ?>
+                at <?php echo fu_update_format_date($summary->lastInstall['installedAt']); ?>
+                <?php if (!empty($summary->lastInstall['removedFileCount'])) { ?>
+                    &middot; <?php echo (int) $summary->lastInstall['removedFileCount']; ?> obsolete file(s) removed
                 <?php } ?>
-                <?php if (!empty($summary['lastInstall']['installScriptRemoved'])) { ?>
+                <?php if (!empty($summary->lastInstall['installScriptRemoved'])) { ?>
                     &middot; install.php deleted
                 <?php } ?>
             </li>
             <?php } ?>
-            <?php if ($summary['lastRollback']) { ?>
-            <li>Last restore: version <?php echo htmlspecialchars((string) $summary['lastRollback']['version'], ENT_QUOTES, 'UTF-8'); ?>
-                at <?php echo fu_update_format_date($summary['lastRollback']['restoredAt']); ?></li>
+            <?php if ($summary->lastRollback) { ?>
+            <li>Last restore: version <?php echo htmlspecialchars((string) $summary->lastRollback['version'], ENT_QUOTES, 'UTF-8'); ?>
+                at <?php echo fu_update_format_date($summary->lastRollback['restoredAt']); ?></li>
             <?php } ?>
         </ul>
     </section>
@@ -738,7 +737,7 @@ if ($upgradeRunner->hasPendingUpgrades(FU_VERSION)) {
     <button type="submit" name="action" value="check" class="update" title="Check GitHub for a newer release, accesskey s" accesskey="s">Check</button>
 </form>
 
-<?php if ($summary['status'] === 'ok') { ?>
+<?php if ($summary->status === UpdateCheckStatus::Ok) { ?>
 
 <!-- ── Release notes ─────────────────────────────────────────────────────── -->
 
@@ -750,34 +749,34 @@ if ($upgradeRunner->hasPendingUpgrades(FU_VERSION)) {
     <legend>Release information</legend>
 
     <p>
-        <strong><?php echo htmlspecialchars((string) ($summary['latestName'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></strong>
-        &mdash; version <?php echo htmlspecialchars((string) $summary['latestVersion'], ENT_QUOTES, 'UTF-8'); ?>
-        <?php if ($summary['latestPrerelease']) { ?><span class="badge badge-warning">Prerelease</span><?php } ?>
-        <?php if ($summary['updateAvailable']) { ?><span class="badge badge-accent">Update available</span><?php } ?>
+        <strong><?php echo htmlspecialchars((string) ($summary->latestName ?? ''), ENT_QUOTES, 'UTF-8'); ?></strong>
+        &mdash; version <?php echo htmlspecialchars((string) $summary->latestVersion, ENT_QUOTES, 'UTF-8'); ?>
+        <?php if ($summary->latestPrerelease) { ?><span class="badge badge-warning">Prerelease</span><?php } ?>
+        <?php if ($summary->updateAvailable) { ?><span class="badge badge-accent">Update available</span><?php } ?>
     </p>
     <p class="hint small">
-        Published <?php echo fu_update_format_date($summary['latestPublishedAt']); ?>
-        <?php if ($summary['downloadSize']) { ?>&middot; download size <?php echo fu_update_format_bytes($summary['downloadSize']); ?><?php } ?>
-        &middot; <?php echo $summary['checksumAvailable'] ? 'checksum published' : 'no checksum published for this release'; ?>
+        Published <?php echo fu_update_format_date($summary->latestPublishedAt); ?>
+        <?php if ($summary->downloadSize) { ?>&middot; download size <?php echo fu_update_format_bytes($summary->downloadSize); ?><?php } ?>
+        &middot; <?php echo $summary->checksumAvailable ? 'checksum published' : 'no checksum published for this release'; ?>
     </p>
     <p>
-        <?php if (!empty($summary['latestUrl'])) { ?>
-        <a href="<?php echo htmlspecialchars((string) $summary['latestUrl'], ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener">View release notes on GitHub</a>
+        <?php if (!empty($summary->latestUrl)) { ?>
+        <a href="<?php echo htmlspecialchars((string) $summary->latestUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener">View release notes on GitHub</a>
         <?php } ?>
-        <?php if (!empty($summary['downloadUrl'])) { ?>
-        &middot; <a href="<?php echo htmlspecialchars((string) $summary['downloadUrl'], ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener">Download release ZIP</a>
+        <?php if (!empty($summary->downloadUrl)) { ?>
+        &middot; <a href="<?php echo htmlspecialchars((string) $summary->downloadUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener">Download release ZIP</a>
         <?php } ?>
     </p>
 
-    <?php if ($summary['downloadUrl']) { ?>
+    <?php if ($summary->downloadUrl) { ?>
     <div style="margin-top:1rem;">
-        <?php if ($summary['downloadReady']) { ?>
+        <?php if ($summary->downloadReady) { ?>
             <p class="success" style="margin-bottom:0.5rem;">
                 Downloaded and verified
-                <?php if ($summary['downloadedSize']) { ?>(<?php echo fu_update_format_bytes($summary['downloadedSize']); ?>)<?php } ?>
-                at <?php echo fu_update_format_date($summary['downloadedAt']); ?>.
+                <?php if ($summary->downloadedSize) { ?>(<?php echo fu_update_format_bytes($summary->downloadedSize); ?>)<?php } ?>
+                at <?php echo fu_update_format_date($summary->downloadedAt); ?>.
             </p>
-            <?php if ($summary['downloadedChecksumVerified']) { ?>
+            <?php if ($summary->downloadedChecksumVerified) { ?>
                 <p class="hint small">
                     <span class="badge badge-accent">Checksum verified</span>
                     against the checksum published for this release.
@@ -788,16 +787,16 @@ if ($upgradeRunner->hasPendingUpgrades(FU_VERSION)) {
                     for this release — only file size and ZIP archive integrity were verified.
                 </p>
             <?php } ?>
-            <p class="hint small">SHA-256: <code><?php echo htmlspecialchars((string) $summary['downloadedSha256'], ENT_QUOTES, 'UTF-8'); ?></code></p>
+            <p class="hint small">SHA-256: <code><?php echo htmlspecialchars((string) $summary->downloadedSha256, ENT_QUOTES, 'UTF-8'); ?></code></p>
         <?php } ?>
         <form action="update.php" method="post">
             <?php echo $fu->csrfField(); ?>
             <input type="hidden" name="action" value="download" />
             <input type="submit" class="update"
                    title="Download this release's ZIP asset for later installation"
-                   value="<?php echo $summary['downloadReady'] ? 'Re-download release' : 'Download release'; ?>" />
+                   value="<?php echo $summary->downloadReady ? 'Re-download release' : 'Download release'; ?>" />
         </form>
-        <?php if ($summary['downloadReady'] && $summary['updateAvailable']) { ?>
+        <?php if ($summary->downloadReady && $summary->updateAvailable) { ?>
             <p style="margin-top:0.75rem;">
                 <a href="update.php?action=confirm-install" class="button">Review &amp; install update</a>
             </p>
@@ -811,7 +810,7 @@ if ($upgradeRunner->hasPendingUpgrades(FU_VERSION)) {
     <?php } ?>
 
     <?php
-    $notes = trim((string) ($summary['latestNotes'] ?? ''));
+    $notes = trim((string) ($summary->latestNotes ?? ''));
     if ($notes !== '') {
         // The renderer escapes internally (Parsedown safe mode), so pass the raw notes.
         $releaseNotesRenderer = new ReleaseNotesRenderer();
@@ -822,9 +821,9 @@ if ($upgradeRunner->hasPendingUpgrades(FU_VERSION)) {
     <?php } ?>
 </fieldset>
 
-<?php } elseif ($summary['status'] === 'error') { ?>
+<?php } elseif ($summary->status === UpdateCheckStatus::Error) { ?>
 
-<p class="error">Last check failed: <?php echo htmlspecialchars((string) $summary['lastError'], ENT_QUOTES, 'UTF-8'); ?></p>
+<p class="error">Last check failed: <?php echo htmlspecialchars((string) $summary->lastError, ENT_QUOTES, 'UTF-8'); ?></p>
 
 <?php } ?>
 
@@ -1052,8 +1051,8 @@ if ($upgradeRunner->hasPendingUpgrades(FU_VERSION)) {
     <div class="option odd" style="display:flow-root; padding:0.875rem 0; border-bottom:0.5px solid var(--fu-border);">
         <label for="channel" style="font-weight:500; color:var(--fu-text); margin-bottom:3px;">Release channel</label>
         <select id="channel" name="channel">
-            <option value="stable" <?php echo $summary['channel'] === 'stable' ? 'selected' : ''; ?>>Stable</option>
-            <option value="prerelease" <?php echo $summary['channel'] === 'prerelease' ? 'selected' : ''; ?>>Prerelease (include beta/pre-release versions)</option>
+            <option value="stable" <?php echo $summary->channel === 'stable' ? 'selected' : ''; ?>>Stable</option>
+            <option value="prerelease" <?php echo $summary->channel === 'prerelease' ? 'selected' : ''; ?>>Prerelease (include beta/pre-release versions)</option>
         </select>
         <p class="hint small" style="margin-top:3px;">Stable checks GitHub's latest full release only. Prerelease also considers beta/pre-release tags.</p>
     </div>

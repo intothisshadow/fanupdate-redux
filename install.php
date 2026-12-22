@@ -644,10 +644,10 @@ if (!$fu->noErr()) {
     );
 
     foreach ($schemaMigrator->runPendingSchemaChanges() as $migrationResult) {
-        if ($migrationResult['ok']) {
-            $fu->addSuccess(htmlspecialchars($migrationResult['message'], ENT_QUOTES, 'UTF-8'));
+        if ($migrationResult->ok) {
+            $fu->addSuccess(htmlspecialchars($migrationResult->message, ENT_QUOTES, 'UTF-8'));
         } else {
-            $fu->addErr(htmlspecialchars($migrationResult['message'], ENT_QUOTES, 'UTF-8'));
+            $fu->addErr(htmlspecialchars($migrationResult->message, ENT_QUOTES, 'UTF-8'));
         }
     }
 

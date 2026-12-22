@@ -156,17 +156,17 @@ $fu->getHeader('Dashboard');
     </a>
 </div>
 
-<?php if ($updateSummary['updateAvailable'] && !$updateSummary['noticeDismissed']) { ?>
+<?php if ($updateSummary->updateAvailable && !$updateSummary->noticeDismissed) { ?>
 <div class="success" style="display:flow-root;">
     <p style="margin-bottom:0.5rem;">
-        <strong>FanUpdate <?php echo htmlspecialchars((string) $updateSummary['latestVersion'], ENT_QUOTES, 'UTF-8'); ?> is available</strong>
-        (you have <?php echo htmlspecialchars($updateSummary['installedVersion'], ENT_QUOTES, 'UTF-8'); ?>).
-        <?php if (!empty($updateSummary['latestName'])) { ?>&mdash; <?php echo htmlspecialchars((string) $updateSummary['latestName'], ENT_QUOTES, 'UTF-8'); ?><?php } ?>
+        <strong>FanUpdate <?php echo htmlspecialchars((string) $updateSummary->latestVersion, ENT_QUOTES, 'UTF-8'); ?> is available</strong>
+        (you have <?php echo htmlspecialchars($updateSummary->installedVersion, ENT_QUOTES, 'UTF-8'); ?>).
+        <?php if (!empty($updateSummary->latestName)) { ?>&mdash; <?php echo htmlspecialchars((string) $updateSummary->latestName, ENT_QUOTES, 'UTF-8'); ?><?php } ?>
     </p>
     <p style="margin-bottom:0;">
         <a href="update.php" class="button update" style="margin-right:0.5rem;">Update now</a>
-        <?php if (!empty($updateSummary['latestUrl'])) { ?>
-        <a href="<?php echo htmlspecialchars((string) $updateSummary['latestUrl'], ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener">View release notes</a>
+        <?php if (!empty($updateSummary->latestUrl)) { ?>
+        <a href="<?php echo htmlspecialchars((string) $updateSummary->latestUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener">View release notes</a>
         <?php } ?>
         <form action="index.php" method="post" style="display:inline;">
             <?php echo $fu->csrfField(); ?>

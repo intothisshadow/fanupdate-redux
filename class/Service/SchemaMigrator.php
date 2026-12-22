@@ -103,7 +103,7 @@ class SchemaMigrator
      *
      * @param callable(string, int, int): void|null $onProgress Called as
      *        (message, step, totalSteps); must not throw.
-     * @return list<array{table: string, ok: bool, message: string}>
+     * @return list<MigrationResult>
      */
     public function runPendingSchemaChanges(?callable $onProgress = null): array
     {
@@ -113,23 +113,23 @@ class SchemaMigrator
 
         $steps[] = [
             'label' => 'Checking Categories Support tables',
-            'run'   => fn (): ?array => $this->ensureStandaloneCategoryTable(),
+            'run'   => fn (): ?MigrationResult => $this->ensureStandaloneCategoryTable(),
         ];
 
         $steps[] = [
             'label' => 'Checking Media table',
-            'run'   => fn (): ?array => $this->ensureMediaTable(),
+            'run'   => fn (): ?MigrationResult => $this->ensureMediaTable(),
         ];
 
         $steps[] = [
             'label' => 'Checking Event Log table',
-            'run'   => fn (): ?array => $this->ensureLogTable(),
+            'run'   => fn (): ?MigrationResult => $this->ensureLogTable(),
         ];
 
         foreach ($this->migrationSteps() as $def) {
             $steps[] = [
                 'label' => 'Checking table ' . $def['table'],
-                'run'   => fn (): ?array => $this->migrateTable($def['table'], $def['textColumns'], $def['reinterpretSql']),
+                'run'   => fn (): ?MigrationResult => $this->migrateTable($def['table'], $def['textColumns'], $def['reinterpretSql']),
             ];
         }
 
@@ -170,10 +170,8 @@ class SchemaMigrator
 
     /**
      * Creates standalone_category_table if a collective script is configured; null when nothing to do.
-     *
-     * @return array{table: string, ok: bool, message: string}|null
      */
-    private function ensureStandaloneCategoryTable(): ?array
+    private function ensureStandaloneCategoryTable(): ?MigrationResult
     {
         if (
             !$this->collectiveScriptConfigured
@@ -192,13 +190,13 @@ class SchemaMigrator
 
         $ok = $this->db->Execute($query);
 
-        return [
-            'table'   => $this->standaloneCategoryTable,
-            'ok'      => $ok,
-            'message' => $ok
+        return new MigrationResult(
+            $this->standaloneCategoryTable,
+            $ok,
+            $ok
                 ? 'Table ' . $this->standaloneCategoryTable . ' created.'
                 : 'Table ' . $this->standaloneCategoryTable . ' not created!',
-        ];
+        );
     }
 
     private function tableExists(string $table): bool
@@ -210,10 +208,8 @@ class SchemaMigrator
 
     /**
      * Creates the media table for every install (regardless of collective_script); null when unconfigured or present.
-     *
-     * @return array{table: string, ok: bool, message: string}|null
      */
-    private function ensureMediaTable(): ?array
+    private function ensureMediaTable(): ?MigrationResult
     {
         if (
             $this->mediaTable === ''
@@ -238,23 +234,21 @@ class SchemaMigrator
 
         $ok = $this->db->Execute($query);
 
-        return [
-            'table'   => $this->mediaTable,
-            'ok'      => $ok,
-            'message' => $ok
+        return new MigrationResult(
+            $this->mediaTable,
+            $ok,
+            $ok
                 ? 'Table ' . $this->mediaTable . ' created.'
                 : 'Table ' . $this->mediaTable . ' not created!',
-        ];
+        );
     }
 
     // ── Event log: log_table ────────────────────────────────────────
 
     /**
      * Creates the admin event log table; a no-op when unconfigured or already present.
-     *
-     * @return array{table: string, ok: bool, message: string}|null
      */
-    private function ensureLogTable(): ?array
+    private function ensureLogTable(): ?MigrationResult
     {
         if (
             $this->logTable === ''
@@ -277,13 +271,13 @@ class SchemaMigrator
 
         $ok = $this->db->Execute($query);
 
-        return [
-            'table'   => $this->logTable,
-            'ok'      => $ok,
-            'message' => $ok
+        return new MigrationResult(
+            $this->logTable,
+            $ok,
+            $ok
                 ? 'Table ' . $this->logTable . ' created.'
                 : 'Table ' . $this->logTable . ' not created!',
-        ];
+        );
     }
 
     // ── engine/charset migration ────────────────────────────────────────────
@@ -412,9 +406,8 @@ class SchemaMigrator
      *
      * @param list<string> $textColumns
      * @param list<string> $reinterpretSql
-     * @return array{table: string, ok: bool, message: string}|null
      */
-    private function migrateTable(string $table, array $textColumns, array $reinterpretSql): ?array
+    private function migrateTable(string $table, array $textColumns, array $reinterpretSql): ?MigrationResult
     {
         $engine = (string) $this->db->GetFirstCell(
             'SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? LIMIT 1',
@@ -440,7 +433,7 @@ class SchemaMigrator
         if ($needsCharset && $this->tableHasMisEncodedUtf8($table, $textColumns)) {
             if ($needsEngine) {
                 if (!$this->db->Execute('ALTER TABLE `' . $table . '` ENGINE=InnoDB')) {
-                    return ['table' => $table, 'ok' => false, 'message' => 'Table ' . $table . ' could not be converted to InnoDB.'];
+                    return new MigrationResult($table, false, 'Table ' . $table . ' could not be converted to InnoDB.');
                 }
             }
 
@@ -465,22 +458,22 @@ class SchemaMigrator
                 }
 
                 if (!$this->db->Execute('ALTER TABLE `' . $table . '` ' . $alterClause)) {
-                    return ['table' => $table, 'ok' => false, 'message' => 'Table ' . $table . ' charset reinterpretation step failed.'];
+                    return new MigrationResult($table, false, 'Table ' . $table . ' charset reinterpretation step failed.');
                 }
             }
 
             // The MODIFYs leave the table default at latin1 (it would stay "pending");
             // columns are already utf8mb4, so this changes no bytes.
             if (!$this->db->Execute('ALTER TABLE `' . $table . '` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci')) {
-                return ['table' => $table, 'ok' => false, 'message' => 'Table ' . $table . ' could not be finalised as utf8mb4.'];
+                return new MigrationResult($table, false, 'Table ' . $table . ' could not be finalised as utf8mb4.');
             }
 
-            return [
-                'table'   => $table,
-                'ok'      => true,
-                'message' => 'Table ' . $table . ' re-encoded to utf8mb4 '
+            return new MigrationResult(
+                $table,
+                true,
+                'Table ' . $table . ' re-encoded to utf8mb4 '
                     . '(mis-encoded UTF-8 detected — existing bytes reinterpreted, not transcoded).',
-            ];
+            );
         }
 
         $clauses = [];
@@ -493,13 +486,13 @@ class SchemaMigrator
 
         $ok = $this->db->Execute('ALTER TABLE `' . $table . '` ' . implode(', ', $clauses));
 
-        return [
-            'table'   => $table,
-            'ok'      => $ok,
-            'message' => $ok
+        return new MigrationResult(
+            $table,
+            $ok,
+            $ok
                 ? 'Table ' . $table . ' converted to InnoDB/utf8mb4.'
                 : 'Table ' . $table . ' could not be converted to InnoDB/utf8mb4.',
-        ];
+        );
     }
 
     /**

@@ -174,10 +174,8 @@ class UpdateManager
     /**
      * Live check against the provider, persisted. Never throws: failures
      * become an 'error' status.
-     *
-     * @return array<string, mixed> Same shape as getStatusSummary().
      */
-    public function checkForUpdates(): array
+    public function checkForUpdates(): UpdateStatusSummary
     {
         $channel   = $this->getChannel();
         $checkedAt = gmdate('c');
@@ -189,7 +187,7 @@ class UpdateManager
 
             $state = [
                 'lastChecked'       => $checkedAt,
-                'status'            => 'ok',
+                'status'            => UpdateCheckStatus::Ok->value,
                 'lastError'         => '',
                 'latestVersion'     => $release->version,
                 'latestName'        => $release->name,
@@ -228,7 +226,7 @@ class UpdateManager
         } catch (\Throwable $e) {
             $state = [
                 'lastChecked' => $checkedAt,
-                'status'      => 'error',
+                'status'      => UpdateCheckStatus::Error->value,
                 'lastError'   => $e->getMessage(),
             ];
         }
@@ -236,7 +234,7 @@ class UpdateManager
         $merged = array_merge($existing, $state);
         $this->repository->saveState($merged);
 
-        if ($state['status'] === 'ok') {
+        if ($state['status'] === UpdateCheckStatus::Ok->value) {
             $this->logEvent('check', 'ok', 'Checked for updates — latest known version: ' . (string) ($state['latestVersion'] ?? '?') . '.');
             if ($release !== null) {
                 $this->notifyIfNewRelease($release, $merged);
@@ -280,10 +278,8 @@ class UpdateManager
      * Runs a live check only when auto-checks are enabled and the interval
      * has elapsed; otherwise returns the cached summary. Safe on every admin
      * page load.
-     *
-     * @return array<string, mixed> Same shape as getStatusSummary().
      */
-    public function runAutomaticCheckIfDue(): array
+    public function runAutomaticCheckIfDue(): UpdateStatusSummary
     {
         if (!$this->isAutoCheckEnabled()) {
             return $this->getStatusSummary();
@@ -317,51 +313,15 @@ class UpdateManager
 
     /**
      * Display summary built from cached state only (no network call).
-     *
-     * @return array<string, mixed>
      */
-    public function getStatusSummary(): array
+    public function getStatusSummary(): UpdateStatusSummary
     {
-        $state = $this->repository->getState();
-
-        $latestVersion = (string) ($state['latestVersion'] ?? '');
-        $status        = (string) ($state['status'] ?? 'never');
-
-        $updateAvailable = $status === 'ok'
-            && $latestVersion !== ''
-            && version_compare($latestVersion, $this->installedVersion, '>');
-
-        $dismissedVersion = $state['dismissedVersion'] ?? null;
-
-        return [
-            'installedVersion'  => $this->installedVersion,
-            'channel'           => $this->getChannel(),
-            'status'            => $status, // 'never' | 'ok' | 'error'
-            'lastChecked'       => $state['lastChecked'] ?? null,
-            'lastError'         => (string) ($state['lastError'] ?? ''),
-            'updateAvailable'   => $updateAvailable,
-            'latestVersion'     => $latestVersion !== '' ? $latestVersion : null,
-            'latestName'        => $state['latestName'] ?? null,
-            'latestNotes'       => $state['latestNotes'] ?? null,
-            'latestUrl'         => $state['latestUrl'] ?? null,
-            'latestPublishedAt' => $state['latestPublishedAt'] ?? null,
-            'latestPrerelease'  => (bool) ($state['latestPrerelease'] ?? false),
-            'downloadUrl'       => $state['downloadUrl'] ?? null,
-            'downloadSize'      => isset($state['downloadSize']) ? (int) $state['downloadSize'] : null,
-            'checksumAvailable' => isset($state['expectedSha256']),
-            'noticeDismissed'   => $dismissedVersion !== null && $dismissedVersion === $latestVersion,
-            'downloadedVersion' => $state['downloadedVersion'] ?? null,
-            'downloadedSize'    => isset($state['downloadedSize']) ? (int) $state['downloadedSize'] : null,
-            'downloadedSha256'  => $state['downloadedSha256'] ?? null,
-            // False when nothing was downloaded or no checksum was published.
-            'downloadedChecksumVerified' => (bool) ($state['downloadedChecksumVerified'] ?? false),
-            'downloadedAt'      => $state['downloadedAt'] ?? null,
-            'downloadReady'     => isset($state['downloadedVersion'], $state['downloadedPath'])
-                && $state['downloadedVersion'] === $latestVersion,
-            'lastInstall'       => $state['lastInstall'] ?? null,
-            'lastRollback'      => $state['lastRollback'] ?? null,
-            'maintenanceModeOn' => $this->installManager?->isMaintenanceModeEnabled() ?? false,
-        ];
+        return UpdateStatusSummary::fromState(
+            $this->repository->getState(),
+            $this->installedVersion,
+            $this->getChannel(),
+            $this->installManager?->isMaintenanceModeEnabled() ?? false,
+        );
     }
 
     /**
@@ -766,7 +726,7 @@ class UpdateManager
     {
         $version = (string) ($state['latestVersion'] ?? '');
 
-        if ($version === '' || ($state['status'] ?? '') !== 'ok') {
+        if ($version === '' || UpdateCheckStatus::fromStored($state['status'] ?? null) !== UpdateCheckStatus::Ok) {
             return null;
         }
 

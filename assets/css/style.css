@@ -1680,6 +1680,18 @@ div#fanupdate textarea {
         letter-spacing: 0.04em;
         margin-bottom: 1px;
     }
+    /* td.cell-title is the row's name: shown first as the card heading, without a label. */
+    table:has(> thead) tbody td.cell-title {
+        order: -1;
+        font-family: var(--fu-font-heading);
+        font-size: 1.15rem;
+        font-weight: 600;
+        line-height: 1.3;
+        padding-bottom: 4px;
+        border-bottom: 0.5px solid var(--fu-border-med);
+    }
+    table:has(> thead) tbody td.cell-title::before { display: none; }
+
     /* Action buttons share the card's last row evenly. */
     table:has(> thead) tbody td.form form { margin: 0; }
     table:has(> thead) tbody td.form .button,

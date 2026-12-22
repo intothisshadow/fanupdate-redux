@@ -312,7 +312,7 @@ if (!$showform && $orphanedCategoryIds !== []) { ?>
                 $class = ($class === 'even') ? 'odd' : 'even';
                 echo '<tr class="' . $class . '">';
                 echo '<td>' . $rowCatId . '</td>';
-                echo '<td>' . htmlspecialchars((string) $row['cname'], ENT_QUOTES, 'UTF-8') . '</td>';
+                echo '<td class="cell-title">' . htmlspecialchars((string) $row['cname'], ENT_QUOTES, 'UTF-8') . '</td>';
                 if ($hybridMode) {
                     $badgeClass = $rowIsStandalone ? 'badge-success' : 'badge-muted';
                     echo '<td><span class="badge ' . $badgeClass . '">'

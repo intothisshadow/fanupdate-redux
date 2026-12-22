@@ -147,8 +147,39 @@ function navToggleInit() {
     });
 }
 
+// ── Responsive table labels ───────────────────────────────────────────────────
+
+// On phones the CSS stacks each row as a card; data-label gives every cell its column heading.
+function tableLabelsInit() {
+    document.querySelectorAll('table').forEach(table => {
+        const headRow = table.tHead?.rows[0];
+        if (!headRow) return;
+
+        const labels = [];
+        Array.from(headRow.cells).forEach(th => {
+            for (let i = 0; i < th.colSpan; i++) {
+                labels.push(th.textContent.trim());
+            }
+        });
+
+        Array.from(table.tBodies).forEach(body => {
+            Array.from(body.rows).forEach(row => {
+                let col = 0;
+                Array.from(row.cells).forEach(cell => {
+                    const label = labels[col];
+                    if (label && !cell.classList.contains('form')) {
+                        cell.dataset.label = label;
+                    }
+                    col += cell.colSpan;
+                });
+            });
+        });
+    });
+}
+
 window.addEventListener('load', () => {
     document.getElementById('username')?.focus();
+    tableLabelsInit();
     confirmDeleteInit();
     themeToggleInit();
     navToggleInit();

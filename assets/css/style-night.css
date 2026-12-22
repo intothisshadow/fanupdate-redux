@@ -1644,6 +1644,18 @@ div#fanupdate textarea {
     }
     table:has(> thead) tbody td.cell-title::before { display: none; }
 
+    /* td.cell-select (a row checkbox) shares the heading's line when the heading follows it in the row. */
+    table:has(> thead) tbody td.cell-select {
+        order: -1;
+        flex: 0 0 auto;
+        min-width: 0;
+        padding-right: 0;
+        padding-bottom: 4px;
+        border-bottom: 0.5px solid var(--fu-border-med);
+    }
+    table:has(> thead) tbody td.form:empty { display: none; }
+    table:has(> thead) tbody td.cell-select ~ td.cell-title { flex: 1 1 0; min-width: 0; padding-left: 8px; }
+
     /* td.cell-meta holds a short value: label and value share one line. */
     table:has(> thead) tbody td.cell-meta[data-label] {
         display: flex;

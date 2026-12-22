@@ -54,6 +54,10 @@ $confirmDeleteId       = 0;
 $confirmDeleteAbstract = '';
 $confirmDeleteName     = '';
 
+// Bulk delete-confirmation view state.
+/** @var array<int, array<string, mixed>> $confirmBulkRows */
+$confirmBulkRows = [];
+
 // ─────────────────────────────────────────────────────────────────────────────
 // POST handler
 // ─────────────────────────────────────────────────────────────────────────────
@@ -62,7 +66,17 @@ if (isset($_POST['action']) && !$fu->verifyCsrfOrFail()) {
     // CSRF check failed — error already queued; skip processing the action.
 } elseif (isset($_POST['action'])) {
 
-    $clean['id']      = isset($_POST['id'])      ? (int) $_POST['id']                           : 0;
+    // 'id' is scalar for single-comment actions, id[] for the bulk ones.
+    $clean['id']      = (isset($_POST['id']) && !is_array($_POST['id'])) ? (int) $_POST['id']   : 0;
+
+    /** @var int[] $bulkIds */
+    $bulkIds = [];
+    if (isset($_POST['id']) && is_array($_POST['id'])) {
+        $bulkIds = array_values(array_unique(array_filter(
+            array_map('intval', $_POST['id']),
+            static fn (int $v): bool => $v > 0
+        )));
+    }
     $clean['name']    = isset($_POST['name'])     ? clean_input($_POST['name'])                  : '';
     $clean['email']   = isset($_POST['email'])    ? clean_input($_POST['email'])                 : '';
     $clean['url']     = isset($_POST['url'])      ? clean_input($_POST['url'])                   : '';
@@ -146,6 +160,49 @@ if (isset($_POST['action']) && !$fu->verifyCsrfOrFail()) {
             $fu->addSuccess('Comment #<strong>' . $clean['id'] . '</strong> deleted.');
         }
         $clean = [];
+
+    } elseif ($_POST['action'] === 'approve' || $_POST['action'] === 'bulk-approve') {
+
+        // 'approve' is the per-row button (scalar id); 'bulk-approve' the list's select form.
+        $ids = $_POST['action'] === 'approve' ? array_filter([$clean['id']]) : $bulkIds;
+
+        if ($ids === []) {
+            $fu->addErr('No comments were selected.');
+        } else {
+            $count = $commentService->approveComments($ids);
+            if ($count === 0) {
+                $fu->addErr('No comments were changed. They may already be approved, or no longer exist.');
+            } else {
+                $fu->logEvent(LogService::COMMENT_CHANGED, fu_count_label($count, 'comment') . ' approved (#' . implode(', #', $ids) . ').');
+                $fu->addSuccess(fu_count_label($count, 'comment') . ' approved.');
+            }
+        }
+        $clean = [];
+
+    } elseif ($_POST['action'] === 'bulk-delete') {
+
+        // From the list's select form: show exactly what will go before deleting anything.
+        if ($bulkIds === []) {
+            $fu->addErr('No comments were selected.');
+        } else {
+            $confirmBulkRows = $commentService->getBulkDeleteConfirmation($bulkIds);
+            if ($confirmBulkRows === []) {
+                $fu->addErr('Those comments no longer exist.');
+            }
+        }
+        $clean = [];
+
+    } elseif ($_POST['action'] === 'bulk-delete-confirmed') {
+
+        // Reached only from the bulk confirm-delete view's form.
+        if ($bulkIds === []) {
+            $fu->addErr('No comments were selected.');
+        } else {
+            $count = $commentService->deleteComments($bulkIds);
+            $fu->logEvent(LogService::COMMENT_CHANGED, fu_count_label($count, 'comment') . ' deleted (#' . implode(', #', $bulkIds) . ').');
+            $fu->addSuccess(fu_count_label($count, 'comment') . ' deleted.');
+        }
+        $clean = [];
     }
 }
 
@@ -196,6 +253,10 @@ if (!$showform && isset($_GET['new'])) {
 
 $show   = isset($_GET['show'])   ? clean_input($_GET['show'])   : '';
 $search = isset($_GET['search']) ? clean_input($_GET['search']) : '';
+
+// Bulk forms post back to the current filter, so the list stays where the admin was.
+$listQuery = http_build_query(array_filter(['show' => $show, 'search' => $search]));
+$listUrl   = 'comment.php' . ($listQuery !== '' ? '?' . $listQuery : '');
 
 $fu->getHeader('Comments');
 
@@ -344,6 +405,43 @@ if ($showform) {
     </form>
 </fieldset>
 
+<?php } elseif ($confirmBulkRows !== []) {
+
+// ── Bulk delete confirmation ─────────────────────────────────────────────
+$bulkCount = count($confirmBulkRows);
+?>
+
+<fieldset>
+    <legend>Confirm deletion</legend>
+    <p>
+        Are you sure you want to delete the following <?php echo htmlspecialchars(fu_count_label($bulkCount, 'comment'), ENT_QUOTES, 'UTF-8'); ?>?
+        This cannot be undone.
+    </p>
+
+    <ul class="catlist">
+        <?php foreach ($confirmBulkRows as $bulkRow) {
+            $bulkCmt = new FanUpdate_Comment($bulkRow, $fu, $fu->getOpt('blog_page')); ?>
+            <li>
+                #<?php echo (int) $bulkRow['comment_id']; ?>
+                <strong><?php echo htmlspecialchars((string) $bulkRow['name'], ENT_QUOTES, 'UTF-8'); ?></strong>:
+                &ldquo;<?php echo htmlspecialchars($bulkCmt->getAbstract(12), ENT_QUOTES, 'UTF-8'); ?>&rdquo;
+            </li>
+        <?php } ?>
+    </ul>
+
+    <form action="<?php echo htmlspecialchars($listUrl, ENT_QUOTES, 'UTF-8'); ?>" method="post">
+        <?php echo $fu->csrfField(); ?>
+        <?php foreach ($confirmBulkRows as $bulkRow) { ?>
+            <input type="hidden" name="id[]" value="<?php echo (int) $bulkRow['comment_id']; ?>" />
+        <?php } ?>
+        <div class="primary">
+            <button type="submit" name="action" value="bulk-delete-confirmed" class="delete" data-skip-confirm="1"
+                title="Permanently delete these comments, accesskey s" accesskey="s">Permanently Delete</button>
+            <a href="<?php echo htmlspecialchars($listUrl, ENT_QUOTES, 'UTF-8'); ?>" class="button">Cancel</a>
+        </div>
+    </form>
+</fieldset>
+
 <?php } else {
 
 // ── Comment list ──────────────────────────────────────────────────────────
@@ -356,18 +454,33 @@ $comments = $commentService->search(
     fu_request_show_all()
 );
 
-if (!$comments->isEmpty()) { ?>
+if (!$comments->isEmpty()) {
+    $canApproveAll = $show === 'pending' || $show === 'spam';
+?>
+
+<form action="<?php echo htmlspecialchars($listUrl, ENT_QUOTES, 'UTF-8'); ?>" method="post" id="comment-select-form">
+<?php echo $fu->csrfField(); ?>
+
+<div style="display:flex; justify-content:flex-end; gap:0.5rem; margin-bottom:0.75rem; flex-wrap:wrap;">
+    <?php if ($canApproveAll) { ?>
+    <button type="submit" name="action" value="bulk-approve" class="update"
+        title="Approve all checked comments">Approve Selected</button>
+    <?php } ?>
+    <button type="submit" name="action" value="bulk-delete" class="delete" data-skip-confirm="1"
+        title="Delete all checked comments">Delete Selected</button>
+</div>
 
 <table aria-label="Comments list">
     <thead>
         <tr>
+            <th scope="col"><input type="checkbox" id="select-all" title="Select all" /></th>
             <th scope="col">#</th>
             <th scope="col">From</th>
             <th scope="col">Comment</th>
             <th scope="col">Entry</th>
             <th scope="col">Date</th>
             <th scope="col">Status</th>
-            <th scope="col" colspan="2">Actions</th>
+            <th scope="col" colspan="3">Actions</th>
         </tr>
     </thead>
     <tbody>
@@ -383,13 +496,27 @@ if (!$comments->isEmpty()) { ?>
                 default => '<span class="badge badge-success">approved</span>',
             };
 
+            // Pending comments get "Approve"; spam gets "Not spam". Approved rows keep an
+            // empty cell so the column count matches the header's colspan="3".
+            $approveLabel = match ((int) $row['approved']) {
+                0       => 'Approve',
+                2       => 'Not spam',
+                default => '',
+            };
+            $approveCell = $approveLabel === ''
+                ? ''
+                : '<button type="submit" form="comment-approve-form" name="id" value="' . (int) $row['comment_id'] . '" class="update"'
+                    . ' title="' . $approveLabel . ' comment #' . (int) $row['comment_id'] . '">' . $approveLabel . '</button>';
+
             echo '<tr class="' . $class . '">';
+            echo '<td class="form cell-select"><input type="checkbox" name="id[]" value="' . (int) $row['comment_id'] . '" /></td>';
             echo '<td class="cell-meta">' . (int) $row['comment_id'] . '</td>';
             echo '<td class="cell-title">' . $cmt_item->getGravatar(24, '') . ' ' . htmlspecialchars((string) $row['name'], ENT_QUOTES, 'UTF-8') . '</td>';
             echo '<td>' . htmlspecialchars($cmt_item->getAbstract(12), ENT_QUOTES, 'UTF-8') . '</td>';
             echo '<td>' . htmlspecialchars((string) ($row['entry_title'] ?? ''), ENT_QUOTES, 'UTF-8') . '</td>';
             echo '<td class="hint small cell-meta">' . htmlspecialchars($cmt_item->getDateFormatted(), ENT_QUOTES, 'UTF-8') . '</td>';
             echo '<td class="cell-meta">' . $status_badge . '</td>';
+            echo '<td class="form">' . $approveCell . '</td>';
             echo '<td class="form"><a href="comment.php?id=' . (int) $row['comment_id'] . '" class="edit button">Edit</a></td>';
             echo '<td class="form">'
                 . '<a href="comment.php?action=confirm-delete&id=' . (int) $row['comment_id'] . '" class="delete button" data-skip-confirm="1"'
@@ -399,6 +526,13 @@ if (!$comments->isEmpty()) { ?>
         ?>
     </tbody>
 </table>
+</form>
+
+<?php /* Per-row approve buttons submit this form through their form="" attribute. */ ?>
+<form action="<?php echo htmlspecialchars($listUrl, ENT_QUOTES, 'UTF-8'); ?>" method="post" id="comment-approve-form">
+    <?php echo $fu->csrfField(); ?>
+    <input type="hidden" name="action" value="approve" />
+</form>
 
 <p class="paginate"><?php echo fu_pagination_links($comments); ?></p>
 
@@ -409,6 +543,7 @@ $fu->db->FreeResult();
 } ?>
 
 <script src="../assets/js/fanupdate-comment-admin.js"></script>
+<script src="../assets/js/fanupdate-post-admin.js"></script>
 
 <?php
 $fu->getFooter();

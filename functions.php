@@ -481,6 +481,12 @@ function fu_request_show_all(): bool
     return isset($_GET['nopage']);
 }
 
+/** "1 comment", "3 comments": a count with its regular plural noun. */
+function fu_count_label(int $count, string $noun): string
+{
+    return $count . ' ' . $noun . ($count === 1 ? '' : 's');
+}
+
 /** Page links for $result, built from the current request. */
 function fu_pagination_links(
     PaginatedResult $result,

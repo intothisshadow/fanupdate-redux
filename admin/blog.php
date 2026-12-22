@@ -499,16 +499,16 @@ if ($showform) {
                             : '<span class="badge badge-muted">draft</span>';
 
                         echo '<tr class="' . $class . '">';
-                        echo '<td class="form"><input type="checkbox" name="id[]" value="' . $post->getID() . '" /></td>';
-                        echo '<td><a href="blog.php?id=' . $post->getID() . '">'
+                        echo '<td class="form cell-select"><input type="checkbox" name="id[]" value="' . $post->getID() . '" /></td>';
+                        echo '<td class="cell-title"><a href="blog.php?id=' . $post->getID() . '">'
                             . htmlspecialchars($post->getTitle(), ENT_QUOTES, 'UTF-8') . '</a></td>';
-                        echo '<td>' . htmlspecialchars($post->getCategoryString(), ENT_QUOTES, 'UTF-8') . '</td>';
+                        echo '<td class="cell-meta">' . htmlspecialchars($post->getCategoryString(), ENT_QUOTES, 'UTF-8') . '</td>';
                         // data-sort holds the raw UTC datetime so Tablesort works for any date_format.
-                        echo '<td class="hint small" data-sort="' . htmlspecialchars($post->getDate(), ENT_QUOTES, 'UTF-8') . '">'
+                        echo '<td class="hint small cell-meta" data-sort="' . htmlspecialchars($post->getDate(), ENT_QUOTES, 'UTF-8') . '">'
                             . htmlspecialchars($post->getDateFormatted(), ENT_QUOTES, 'UTF-8') . '</td>';
-                        echo '<td><a href="comment.php?entry=' . $post->getID() . '" title="See comments">'
+                        echo '<td class="cell-meta"><a href="comment.php?entry=' . $post->getID() . '" title="See comments">'
                             . (int) $row['num_comments'] . '</a></td>';
-                        echo '<td>' . $public_badge . '</td>';
+                        echo '<td class="cell-meta">' . $public_badge . '</td>';
                         // Drafts have no front-end page; keep the empty cell so the
                         // column count matches the header's colspan="3".
                         echo '<td class="form">' . ($post->isPublic()

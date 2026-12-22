@@ -88,6 +88,63 @@ class CommentRepository implements CommentRepositoryInterface
         );
     }
 
+    public function findByIds(array $commentIds): array
+    {
+        if ($commentIds === []) {
+            return [];
+        }
+
+        $this->db->Execute(
+            'SELECT * FROM ' . $this->commentsTable . ' WHERE comment_id IN (' . self::placeholders($commentIds) . ')',
+            'Could not execute query.',
+            array_map('intval', $commentIds)
+        );
+
+        $rows = [];
+        while ($row = $this->db->ReadRecord()) {
+            $rows[] = $row;
+        }
+        $this->db->FreeResult();
+
+        return $rows;
+    }
+
+    public function setApproved(array $commentIds, int $status): int
+    {
+        if ($commentIds === []) {
+            return 0;
+        }
+
+        $this->db->Execute(
+            'UPDATE ' . $this->commentsTable . ' SET approved = ? WHERE comment_id IN (' . self::placeholders($commentIds) . ')',
+            'Could not execute query.',
+            [$status, ...array_map('intval', $commentIds)]
+        );
+
+        return $this->db->AffectedRows();
+    }
+
+    public function deleteMany(array $commentIds): int
+    {
+        if ($commentIds === []) {
+            return 0;
+        }
+
+        $this->db->Execute(
+            'DELETE FROM ' . $this->commentsTable . ' WHERE comment_id IN (' . self::placeholders($commentIds) . ')',
+            'Could not execute query.',
+            array_map('intval', $commentIds)
+        );
+
+        return $this->db->AffectedRows();
+    }
+
+    /** @param int[] $ids */
+    private static function placeholders(array $ids): string
+    {
+        return implode(',', array_fill(0, count($ids), '?'));
+    }
+
     public function search(
         string $show,
         string $searchTerm,

@@ -39,6 +39,28 @@ interface CommentRepositoryInterface
     public function delete(int $commentId): bool;
 
     /**
+     * Rows for the given ids that still exist, in any status and in no particular order.
+     *
+     * @param int[] $commentIds
+     * @return array<int, array<string, mixed>>
+     */
+    public function findByIds(array $commentIds): array;
+
+    /**
+     * Set the `approved` status (0 pending, 1 approved, 2 spam) on every given comment.
+     *
+     * @param int[] $commentIds
+     * @return int Comments whose status actually changed.
+     */
+    public function setApproved(array $commentIds, int $status): int;
+
+    /**
+     * @param int[] $commentIds
+     * @return int Comments deleted.
+     */
+    public function deleteMany(array $commentIds): int;
+
+    /**
      * One page of the filtered comment listing, each row joined against the
      * blog table for its entry title.
      *

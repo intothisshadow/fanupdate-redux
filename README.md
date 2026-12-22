@@ -501,6 +501,8 @@ Deleting a blog entry or comment is a two-step, page-based flow rather than a si
 
 This works with JavaScript disabled, and protects against a stray click on a table row deleting something by accident — there's no JS `confirm()` popup to miss or auto-dismiss.
 
+The comments list works the same way: tick comments and click **Delete Selected**. It also has **Approve Selected** and a per-row **Approve** button (**Not spam** on the Spam tab), which approve straight away with no confirmation.
+
 On the entries list, checking one or more boxes and clicking **Delete selected** goes through the same two-step flow for all of them at once, listing every affected title before you confirm.
 
 ---

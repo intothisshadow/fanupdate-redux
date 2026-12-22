@@ -22,6 +22,9 @@ declare(strict_types=1);
 
 class CommentService
 {
+    /** `approved` value for a visible comment (0 is pending, 2 is spam). */
+    public const STATUS_APPROVED = 1;
+
     public function __construct(
         private readonly CommentRepositoryInterface $comments,
     ) {
@@ -46,6 +49,37 @@ class CommentService
     public function deleteComment(int $commentId): bool
     {
         return $this->comments->delete($commentId);
+    }
+
+    /**
+     * Mark comments approved (also used to take comments out of spam).
+     *
+     * @param int[] $commentIds
+     * @return int Comments whose status changed.
+     */
+    public function approveComments(array $commentIds): int
+    {
+        return $this->comments->setApproved($commentIds, self::STATUS_APPROVED);
+    }
+
+    /**
+     * @param int[] $commentIds
+     * @return int Comments deleted.
+     */
+    public function deleteComments(array $commentIds): int
+    {
+        return $this->comments->deleteMany($commentIds);
+    }
+
+    /**
+     * Existing comments among the ids, for the bulk-delete confirmation view.
+     *
+     * @param int[] $commentIds
+     * @return array<int, array<string, mixed>>
+     */
+    public function getBulkDeleteConfirmation(array $commentIds): array
+    {
+        return $this->comments->findByIds($commentIds);
     }
 
     /**
